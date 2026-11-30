@@ -2,6 +2,7 @@
 
 const { randomUUID } = require('node:crypto');
 const { missingTracks, protectedMedia } = require('./tracks.cjs');
+const { trackMetadata, collectAudioTracks, audioSelector } = require('./audio-tracks.cjs');
 
 function validateUrl(value) {
   if (typeof value !== 'string' || value.length > 8192) throw new Error('Invalid video URL.');
@@ -24,35 +25,45 @@ function buildMedia(info, hasFfmpeg) {
   const isVideo = f => f.vcodec !== 'none' && f.ext !== 'mhtml' && f.url && f.resolution !== 'audio only';
   const videos = formats.filter(isVideo);
   const audio = formats.filter(isAudio);
+  const needsAudio = video => video.acodec === 'none' || (!video.acodec || video.acodec === 'unknown') && video.audio_ext === 'none';
+  const tracks = collectAudioTracks([...audio, ...videos.filter(video => !needsAudio(video))], info);
   const choices = new Map();
   for (const video of videos) {
     // FFprobe may have resolved a generic extractor's initially unknown codec.
     // Its stale audio_ext='none' hint must not override a verified audio track.
-    const needsMerge = video.acodec === 'none' || (!video.acodec || video.acodec === 'unknown') && video.audio_ext === 'none';
+    const needsMerge = needsAudio(video);
     if (needsMerge && (!hasFfmpeg || !audio.length)) continue;
-    const candidates = [...audio].sort((a, b) => {
-      const preferred = video.ext === 'mp4' ? (['m4a', 'mp4', 'aac'].includes(b.ext) - ['m4a', 'mp4', 'aac'].includes(a.ext)) : Number(b.ext === 'webm') - Number(a.ext === 'webm');
-      return preferred || (b.source_preference ?? 0) - (a.source_preference ?? 0) || (b.abr || b.tbr || 0) - (a.abr || a.tbr || 0);
-    });
-    const selectedAudio = needsMerge ? candidates[0] : null;
-    const container = needsMerge ? (video.ext === 'mp4' && ['m4a', 'mp4', 'aac'].includes(selectedAudio?.ext) ? 'mp4' : 'mkv') : video.ext;
-    const height = video.height || 0;
-    const fps = Math.round(video.fps || 0);
-    const key = `${height}:${fps}:${container}`;
-    const score = video.tbr || video.vbr || 0;
-    if (choices.has(key) && choices.get(key).score >= score) continue;
-    const size = video.filesize || video.filesize_approx;
-    const audioSize = selectedAudio && (selectedAudio.filesize || selectedAudio.filesize_approx);
-    choices.set(key, {
-      id: randomUUID(), height, fps, container, score,
-      label: `${height ? `${height}p` : 'Original'}${fps > 30 ? ` · ${fps} fps` : ''} · ${container.toUpperCase()}`,
-      bytes: size && (!needsMerge || audioSize) ? size + (audioSize || 0) : null,
-      approximate: !!(video.filesize_approx || selectedAudio?.filesize_approx),
-      selector: needsMerge ? `${video.format_id}+${selectedAudio.format_id}` : String(video.format_id),
-      needsMerge,
-    });
+    const videoTrackId = needsMerge ? null : trackMetadata(video, info).id;
+    for (const track of tracks) {
+      if (!needsMerge && videoTrackId !== track.id) continue;
+      const candidates = audio.filter(format => trackMetadata(format, info).id === track.id).sort((a, b) => {
+        const preferred = video.ext === 'mp4' ? (['m4a', 'mp4', 'aac'].includes(b.ext) - ['m4a', 'mp4', 'aac'].includes(a.ext)) : Number(b.ext === 'webm') - Number(a.ext === 'webm');
+        return preferred || (b.source_preference ?? 0) - (a.source_preference ?? 0) || (b.abr || b.tbr || 0) - (a.abr || a.tbr || 0);
+      });
+      const selectedAudio = needsMerge ? candidates[0] : null;
+      if (needsMerge && !selectedAudio) continue;
+      const container = needsMerge ? (video.ext === 'mp4' && ['m4a', 'mp4', 'aac'].includes(selectedAudio?.ext) ? 'mp4' : 'mkv') : video.ext;
+      const height = video.height || 0;
+      const fps = Math.round(video.fps || 0);
+      const key = `${track.id}:${height}:${fps}:${container}`;
+      const score = video.tbr || video.vbr || 0;
+      if (choices.has(key) && choices.get(key).score >= score) continue;
+      const size = video.filesize || video.filesize_approx;
+      const audioSize = selectedAudio && (selectedAudio.filesize || selectedAudio.filesize_approx);
+      choices.set(key, {
+        id: randomUUID(), audioTrackId: track.id, height, fps, container, score,
+        label: `${height ? `${height}p` : 'Original'}${fps > 30 ? ` · ${fps} fps` : ''} · ${container.toUpperCase()}`,
+        bytes: size && (!needsMerge || audioSize) ? size + (audioSize || 0) : null,
+        approximate: !!(video.filesize_approx || selectedAudio?.filesize_approx),
+        selector: needsMerge ? `${video.format_id}+${audioSelector(selectedAudio)}` : audioSelector(video),
+        needsMerge,
+      });
+    }
   }
-  const options = [...choices.values()].sort((a, b) => b.height - a.height || b.fps - a.fps || a.container.localeCompare(b.container));
+  const audioTracks = tracks.filter(track => [...choices.values()].some(choice => choice.audioTrackId === track.id));
+  const trackOrder = new Map(audioTracks.map((track, index) => [track.id, index]));
+  const options = [...choices.values()].sort((a, b) => trackOrder.get(a.audioTrackId) - trackOrder.get(b.audioTrackId)
+    || b.height - a.height || b.fps - a.fps || a.container.localeCompare(b.container));
   if (!options.length) {
     if (info.formats?.some(format => format.has_drm === true)) throw protectedMedia();
     if (formats.length && formats.every(format => format.vcodec === 'none' || format.acodec === 'none') && (!videos.length || !audio.length)) {
@@ -63,7 +74,7 @@ function buildMedia(info, hasFfmpeg) {
   return {
     token: randomUUID(), title: String(info.title || 'Video').slice(0, 300),
     duration: info.duration || null, site: String(info.extractor_key || info.extractor || 'Website').slice(0, 80),
-    options,
+    options, audioTracks, defaultAudioTrackId: audioTracks[0].id,
   };
 }
 
