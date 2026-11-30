@@ -11,6 +11,7 @@ let analysisSequence = 0;
 let themeRevision = 0;
 let playerOrigins = [];
 let capturePoll;
+let audioSelections = {};
 const SCAN_ORIGINS = ['http://*/*', 'https://*/*'];
 const jobElements = new Map();
 const cancelling = new Set();
@@ -89,6 +90,40 @@ function qualityTitle(choice) {
   return choice.height ? choice.height + 'p' : choice.label.match(/\d+p/)?.[0] || 'الأصلية';
 }
 
+function saveAudioSelection() {
+  if (!media?.audioTracks?.length) return;
+  const selection = { audioTrackId: $('audio-track').value, choiceId: $('quality').value };
+  delete audioSelections[media.token];
+  audioSelections[media.token] = selection;
+  audioSelections = Object.fromEntries(Object.entries(audioSelections).slice(-32));
+  void chrome.storage.session.set({ audioSelections }).catch(() => {});
+}
+
+function audioTrackLabel(track) {
+  let name = track.language || 'لغة غير محددة';
+  if (track.language) {
+    try { name = new Intl.DisplayNames(['ar'], { type: 'language' }).of(track.language.replace(/-desc$/i, '').replaceAll('_', '-')) || track.label; }
+    catch { name = track.label; }
+  }
+  return name + (track.isDescriptive ? ' · وصف صوتي' : '') + (track.isOriginal ? ' · الأصلي' : track.isDefault ? ' · الافتراضي من المصدر' : '');
+}
+
+function renderAudioTracks(preferredId) {
+  const tracks = media.audioTracks || [];
+  $('audio-track').replaceChildren();
+  for (const track of tracks) {
+    const option = document.createElement('option');
+    option.value = track.id; option.textContent = audioTrackLabel(track);
+    $('audio-track').append(option);
+  }
+  const selectedId = tracks.some(track => track.id === preferredId) ? preferredId : media.defaultAudioTrackId;
+  $('audio-track').value = selectedId || tracks[0]?.id || '';
+  $('audio-picker').hidden = media.browser || !tracks.length || (tracks.length === 1 && !tracks[0].language);
+  $('audio-track').disabled = tracks.length < 2;
+  text($('audio-hint'), tracks.some(track => track.isOriginal)
+    ? 'اختار لغة الصوت للملف اللي هيتحمّل.' : 'المصدر لم يحدّد التراك الأصلي. اختار اللغة المناسبة.');
+}
+
 function updateQuality() {
   const selected = media?.options.find(option => option.id === $('quality').value);
   if (!selected) return;
@@ -98,16 +133,19 @@ function updateQuality() {
   const details = [container, fps ? fps + ' fps' : '', selected.bytes ? '≈ ' + bytes(selected.bytes) : ''].filter(Boolean);
   text($('quality-details'), details.join(' · ') || selected.label);
   const title = qualityTitle(selected);
+  const track = media.audioTracks?.find(track => track.id === selected.audioTrackId);
+  text($('audio-note'), track?.language ? audioTrackLabel(track) : media.browser ? 'الملف حسب المصدر' : 'الصوت مضمّن');
   const downloadSpan = $('download')?.querySelector('span');
   if (downloadSpan) text(downloadSpan, title ? 'تحميل الفيديو (' + title + ')' : 'تحميل الفيديو');
 }
 
-function renderQualities() {
+function renderQualities(preferred) {
+  const choices = media.audioTracks?.length ? media.options.filter(choice => choice.audioTrackId === $('audio-track').value) : media.options;
   $('quality').replaceChildren();
   $('quality-presets').replaceChildren();
   const presets = [];
   const resolutions = new Set();
-  for (const choice of media.options) {
+  for (const choice of choices) {
     const option = document.createElement('option');
     option.value = choice.id;
     option.textContent = choice.label + (choice.bytes ? ' · ≈ ' + bytes(choice.bytes) : '');
@@ -132,19 +170,23 @@ function renderQualities() {
     const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
     use.setAttribute('href', '#i-check'); icon.append(use);
     label.append(input, caption, icon);
-    input.addEventListener('change', () => { $('quality').value = choice.id; updateQuality(); });
+    input.addEventListener('change', () => { $('quality').value = choice.id; updateQuality(); saveAudioSelection(); });
     $('quality-presets').append(label);
   }
   $('quality-presets').style.setProperty('--quality-count', Math.max(1, presets.length));
-  $('quality-more').hidden = media.options.length === presets.length;
+  $('quality-more').hidden = choices.length === presets.length;
   $('quality-more').open = false;
-  $('quality').value = media.options[0].id;
+  $('quality').value = (choices.find(choice => choice.id === preferred?.id)
+    || choices.find(choice => choice.height === preferred?.height && choice.fps === preferred?.fps && choice.container === preferred?.container)
+    || choices[0])?.id || '';
   updateQuality();
 }
 
 function showMedia(result) {
   const previousChoice = media?.token === result.token ? $('quality').value : null;
+  const previousTrack = media?.token === result.token ? $('audio-track').value : null;
   media = result;
+  const saved = audioSelections[media.token];
   $('browser-note').hidden = !media.browser;
   text($('audio-note'), media.browser ? 'الملف حسب المصدر' : 'الصوت مضمّن');
   text($('title'), media.title); $('title').title = media.title;
@@ -157,8 +199,9 @@ function showMedia(result) {
   }
   $('video-source').value = String(media.sourceIndex ?? 0);
   $('source-picker').hidden = (media.detectedSources?.length || 0) < 2;
-  renderQualities(); $('video').hidden = false; showPlaceholder(false);
-  if (previousChoice && media.options.some(choice => choice.id === previousChoice)) { $('quality').value = previousChoice; updateQuality(); }
+  renderAudioTracks(previousTrack || saved?.audioTrackId);
+  renderQualities(media.options.find(choice => choice.id === (previousChoice || saved?.choiceId)));
+  $('video').hidden = false; showPlaceholder(false);
 }
 
 function showPreparation(state) {
@@ -331,9 +374,10 @@ async function initialize() {
     const { companion, jobs } = await call('bootstrap');
     connected = true;
     folderFeatures = companion.capabilities?.folderPicker === true && companion.capabilities?.openFolder === true;
-    $('helper-update').hidden = folderFeatures;
-    text($('connection-label'), folderFeatures ? 'متصل' : 'يحتاج تحديث');
-    $('connection').className = folderFeatures ? 'badge connected' : 'badge needs-update';
+    const helperCurrent = folderFeatures && companion.capabilities?.audioTracks === true;
+    $('helper-update').hidden = helperCurrent;
+    text($('connection-label'), helperCurrent ? 'متصل' : 'يحتاج تحديث');
+    $('connection').className = helperCurrent ? 'badge connected' : 'badge needs-update';
     $('folder').disabled = !folderFeatures;
     $('refresh').disabled = false;
     $('setup').hidden = true;
@@ -380,7 +424,12 @@ for (const name of ['video', 'downloads']) {
   });
 }
 $('back-to-video').addEventListener('click', () => setTab('video', true));
-$('quality').addEventListener('change', updateQuality);
+$('quality').addEventListener('change', () => { updateQuality(); saveAudioSelection(); });
+$('audio-track').addEventListener('change', () => {
+  const previous = media?.options.find(choice => choice.id === $('quality').value);
+  renderQualities(previous);
+  saveAudioSelection();
+});
 $('activate-update').addEventListener('click', async () => {
   $('activate-update').disabled = true;
   try {
@@ -485,7 +534,8 @@ chrome.storage.onChanged.addListener((changes, area) => {
 });
 (async () => {
   await loadTheme();
-  const stored = await chrome.storage.session.get('jobs');
+  const stored = await chrome.storage.session.get(['jobs', 'audioSelections']);
+  audioSelections = stored.audioSelections || {};
   renderJobs(stored.jobs || []);
   [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
   try { $('site').textContent = new URL(activeTab.url).hostname; }

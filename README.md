@@ -84,7 +84,7 @@ The guide is saved at `%LOCALAPPDATA%\VidRush\setup-guide.html`; double-click it
 1. Open an **individual video page** on a site supported by yt-dlp. Avoid a site's home page, search results, or a playlist page.
 2. Start playback. VidRush prepares the available qualities in the background, even while its popup is closed.
 3. The toolbar shows **`…`** while preparing and a **number** when videos are ready. Click VidRush to see the prepared qualities. If preparation is still running, the popup follows that same operation.
-4. Check the video title in the **`تحميل فيديو`** (Download video) tab. Choose a quality under **`الجودة`** (Quality). Use **`كل الجودات`** (All qualities), when shown, to see the full list.
+4. Check the video title in the **`تحميل فيديو`** (Download video) tab. If **`المسار الصوتي`** (Audio track) appears, choose the language you want. Then choose a quality under **`الجودة`** (Quality). Use **`كل الجودات`** (All qualities), when shown, to see the full list for that audio track.
 5. Under **`مكان الحفظ`** (Save location), check the displayed folder. To change it, click **`تغيير`** (Change), select your folder in Windows, then reopen VidRush if the popup closed. Your selection is saved automatically.
 6. Click **`تحميل الفيديو`** (Download video). The file is saved directly into the folder shown; no move is needed afterward.
 7. The **`التحميلات`** (Downloads) tab opens automatically and shows progress. You can switch between the two tabs or close the popup; keep Chrome open.
@@ -95,6 +95,22 @@ The **`تحديث`** (Refresh) circular-arrow button reads the active tab's curr
 ### Switch between dark and light mode
 
 Click the switch beside **`الوضع الداكن`** (Dark mode) near the top of the popup. On means dark; off means light. VidRush starts in dark mode and remembers your choice automatically, including after you close the popup or restart Chrome. No companion connection is needed to change the theme.
+
+### Choose the original audio or another language
+
+Some YouTube videos have an original recording and several dubbed audio tracks. VidRush lists the downloadable languages reported by yt-dlp under **`المسار الصوتي`** (Audio track), above the quality choices.
+
+1. Open the video and wait for its prepared choices.
+2. Choose a language. **`الأصلي`** means **Original** and is selected automatically when the source identifies it. Original does not always mean English.
+3. Choose the quality and click **Download video**. VidRush downloads that language and combines it with the picture when necessary. The Downloads tab includes the selected language.
+
+Changing the language keeps the same resolution, frame rate and container when available; otherwise, the first available quality for that language is selected. Reopening the popup on the same prepared video keeps your language and quality choice. A new video or a new inspection starts with the original track again. These choices stay in Chrome's session storage for up to 32 prepared videos; they are not a permanent preferred-language setting.
+
+When the source does not identify an original track, VidRush says so and uses the source's default when known. It does not guess that English is original. A single named track is displayed without an active language selector. **Unspecified language** means the source provided no language metadata. Browser-file fallback downloads do not offer separate audio tracks. Unavailable, protected or unreported tracks cannot be added to the list. FFmpeg is needed when picture and sound arrive separately; the installer includes it.
+
+If a site's format identifiers change between inspection and download, VidRush rejects a language mismatch instead of silently choosing another dub. Click **Refresh**, choose the track again, and retry.
+
+**Activate v0.5.0:** get the updated project files, run **`Update.cmd`**, wait for running downloads to finish, then open **`chrome://extensions`** and click **Reload** on VidRush. Confirm **v0.5.0** in the popup footer. Both the extension and companion need this update. Merging the PR alone does not activate the installed version. A message asking for a companion update means the running helper cannot yet provide the audio-track list.
 
 ### Where files are saved
 
@@ -228,7 +244,7 @@ Use VidRush for videos you own or have permission to download.
 
 ### Check which version is installed
 
-The bottom of the VidRush popup shows its installed extension version, for example **v0.4.4**, even if the companion is disconnected. Chrome also shows it on VidRush's card at `chrome://extensions`. The nearby version number belongs to the separate download engine.
+The bottom of the VidRush popup shows its installed extension version, for example **v0.5.0**, even if the companion is disconnected. Chrome also shows it on VidRush's card at `chrome://extensions`. The nearby version number belongs to the separate download engine.
 
 Every delivered update receives a higher extension version. Fixes use a patch bump (for example, 0.2.0 → 0.2.1); new features use a minor bump (0.2.1 → 0.3.0). Pull request checks reject an unchanged or lower version and mismatched project version files.
 

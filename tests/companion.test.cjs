@@ -11,6 +11,29 @@ const { buildMedia } = require('../host/media.cjs');
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const videoTrack = { codec_type: 'video', codec_name: 'h264', width: 1280, height: 720 };
 const audioTrack = { codec_type: 'audio', codec_name: 'aac', channels: 2, sample_rate: '44100' };
+
+test('native inspection and download keep each quality bound to the chosen audio language', async t => {
+  const h = harness(); t.after(h.cleanup);
+  const inspect = h.companion.handle({ id: 'inspect', action: 'inspect', url: 'https://www.youtube.com/watch?v=fixture' });
+  h.calls[0].child.stdout.write(JSON.stringify({ title: 'Multilingual lesson', extractor_key: 'Youtube', formats: [
+    { format_id: '137', url: 'https://cdn.test/video', height: 1080, ext: 'mp4', vcodec: 'h264', acodec: 'none' },
+    { format_id: '140-0', url: 'https://cdn.test/ar', ext: 'm4a', vcodec: 'none', acodec: 'aac', language: 'ar', abr: 192 },
+    { format_id: '140-1', url: 'https://cdn.test/en', ext: 'm4a', vcodec: 'none', acodec: 'aac', language: 'en', language_preference: 10, abr: 128 },
+  ] }));
+  h.calls[0].child.emit('close', 0); await inspect;
+  const media = h.events.at(-1).data;
+  assert.equal(media.defaultAudioTrackId, 'en');
+  assert.equal(media.audioTracks.length, 2);
+  assert.equal(JSON.stringify(media).includes('https://cdn.test'), false);
+  const choice = media.options.find(choice => choice.audioTrackId === 'ar');
+  await h.companion.handle({ id: 'download', action: 'download', token: media.token, choice: choice.id });
+  const download = h.calls.at(-1);
+  assert.equal(download.args[download.args.indexOf('--format') + 1], '137+140-0[language=ar]');
+  assert.match(h.events.at(-1).data.quality, /Arabic/);
+  await h.companion.handle({ id: 'invalid', action: 'download', token: media.token, choice: '137+140-1' });
+  assert.equal(h.events.at(-1).ok, false);
+  assert.equal(h.calls.length, 2, 'Only an opaque choice from this inspection may start a download.');
+});
 function probeResult(call, streams) {
   assert.match(call.executable, /ffprobe(?:\.exe)?$/);
   call.child.stdout.write(JSON.stringify({ streams }));

@@ -49,7 +49,7 @@
 
         <section id="helper-update" class="update-card" aria-labelledby="update-heading" hidden>
           <div class="card-heading"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><h2 id="update-heading">تحديث بسيط مطلوب</h2></div>
-          <p>حدّث البرنامج المساعد لتفعيل اختيار المجلد.</p>
+          <p>حدّث البرنامج المساعد لتفعيل أحدث الخصائص، ومنها اختيار المسار الصوتي.</p>
           <ol><li>شغّل <bdi>Update.cmd</bdi> من نسخة المشروع الجديدة.</li><li>ثم فعّل التحديث من الزر التالي.</li></ol>
           <button id="activate-update" class="primary warning-button" type="button">تفعيل التحديث</button>
           <p class="small-note">انتظر انتهاء التحميلات أولًا.</p>
@@ -75,6 +75,12 @@
             <div class="video-copy"><h1 id="title" dir="auto"></h1><div class="video-meta"><span id="extractor"></span><span id="duration" dir="ltr"></span></div></div>
           </div>
           <p id="browser-note" class="small-note" hidden>التحميل عبر المتصفح: سيب صفحة الفيديو مفتوحة لحد ما التحميل يخلص.</p>
+
+          <div id="audio-picker" class="source-picker" hidden>
+            <label class="section-label" for="audio-track">المسار الصوتي</label>
+            <select id="audio-track" aria-describedby="audio-hint"></select>
+            <p id="audio-hint" class="small-note"></p>
+          </div>
 
           <fieldset class="quality-card">
             <legend class="sr-only">جودة التحميل</legend>

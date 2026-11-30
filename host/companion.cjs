@@ -142,7 +142,7 @@ class Companion {
         this.versionPromise ||= this.run(['--version'], { timeout: 15000 }).then(version => version.trim()).catch(error => { this.versionPromise = null; throw error; });
         const version = await this.versionPromise;
         data = { version, ffmpeg: !!this.config.ffmpegPath, downloadDir: this.config.downloadDir, choosingFolder: this.choosingFolder,
-          protocolVersion: 8, capabilities: { folderPicker: true, openFolder: true, pageSources: true, sourceContext: true, browserTransfer: true, browserQualities: true, analysisCache: true, pairedStreams: true, cancelInspection: true, mediaExpiryEvents: true } };
+          protocolVersion: 8, capabilities: { audioTracks: true, folderPicker: true, openFolder: true, pageSources: true, sourceContext: true, browserTransfer: true, browserQualities: true, analysisCache: true, pairedStreams: true, cancelInspection: true, mediaExpiryEvents: true } };
       } else if (action === 'cancelInspection') {
         this.inspectionControllers.get(message.requestId)?.abort();
         data = { cancelled: true };
@@ -217,7 +217,9 @@ class Companion {
           throw new Error('Two downloads are already running. Wait for one to finish.');
         }
         fs.mkdirSync(this.config.downloadDir, { recursive: true });
-        const job = { id: randomUUID(), title: media.title, quality: choice.label, downloadDir: this.config.downloadDir, status: 'downloading', percent: 0, createdAt: Date.now() };
+        const track = media.audioTracks?.find(track => track.id === choice.audioTrackId);
+        const quality = choice.label + (track?.language ? ` · ${track.label}${track.isOriginal ? ' (Original)' : ''}` : '');
+        const job = { id: randomUUID(), title: media.title, quality, downloadDir: this.config.downloadDir, status: 'downloading', percent: 0, createdAt: Date.now() };
         this.jobs.set(job.id, job);
         while (this.jobs.size > 30) {
           const old = [...this.jobs.values()].find(item => !['downloading', 'processing'].includes(item.status));
