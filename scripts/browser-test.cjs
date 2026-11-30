@@ -77,7 +77,7 @@ async function main() {
             if (message.action === 'stopCapture') { window.captureState.active = false; return { ok: true, data: window.captureState }; }
             if (window.testMode === 'missing') return { ok: false, error: 'تعذّر الاتصال بالبرنامج المساعد. شغّل Install.cmd ثم أعد المحاولة.' };
             if (message.action === 'bootstrap') return { ok: true, data: { companion: { version: 'test', ...window.destination,
-              capabilities: window.testMode === 'legacy' ? undefined : { folderPicker: true, openFolder: true } }, jobs: window.bootstrapJobs } };
+              capabilities: window.testMode === 'legacy' ? undefined : { audioTracks: true, folderPicker: true, openFolder: true } }, jobs: window.bootstrapJobs } };
             if (message.action === 'chooseFolder') {
               if (window.folderOutcome === 'error') return { ok: false, error: 'Folder is not writable.' };
               if (window.folderOutcome === 'cancel') return { ok: true, data: { ...window.destination, cancelled: true } };
@@ -346,6 +346,7 @@ async function main() {
     await page.screenshot({ path: path.join(artifacts, 'popup-setup.png'), fullPage: true });
     assert.deepEqual(errors, []);
     console.log('Popup current-page refresh, legacy-helper detection, folder actions, quality selection, progress, setup and layout passed.');
+    await require('./audio-tracks-browser-test.cjs').run(context, base, artifacts, manifest.version);
     const guide = installExtension(root, path.join(profile, 'VidRush & اسم'), 'D:\\My Videos');
     await page.goto(pathToFileURL(guide.guidePath).href);
     assert.equal(await page.locator('#extension-path').inputValue(), guide.extensionPath);
