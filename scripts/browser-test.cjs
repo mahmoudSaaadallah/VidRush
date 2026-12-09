@@ -43,7 +43,7 @@ async function main() {
     // Exercise the actual DOM/CSS and popup handlers with predictable Chrome/companion responses.
     // No real site is contacted, and these mocks are not part of the shipped extension.
     server = http.createServer((req, res) => {
-      const allowed = new Set(['/popup.html', '/popup.css', '/popup.js', '/theme-init.js', '/icons/logo.svg', '/icons/48.png']);
+      const allowed = new Set(['/popup.html', '/popup.css', '/popup.js', '/locale.js', '/theme-init.js', '/icons/logo.svg', '/icons/48.png']);
       if (!allowed.has(req.url)) { res.writeHead(404); res.end(); return; }
       res.setHeader('Content-Type', req.url.endsWith('.html') ? 'text/html; charset=utf-8' : req.url.endsWith('.css') ? 'text/css' : req.url.endsWith('.js') ? 'text/javascript' : req.url.endsWith('.svg') ? 'image/svg+xml' : 'image/png');
       res.end(fs.readFileSync(path.join(extensionPath, req.url.slice(1))));
@@ -129,12 +129,16 @@ async function main() {
         storage: {
           session: { get: async () => ({ jobs: [] }) },
           local: {
-            get: async () => {
+            get: async key => {
+              if (key === 'language') return { language: localStorage.getItem('mock-language') };
               const theme = localStorage.getItem('mock-theme');
               if (localStorage.getItem('delay-theme')) await new Promise(resolve => { window.releaseThemeRead = resolve; });
               return { theme };
             },
-            set: async ({ theme }) => { localStorage.setItem('mock-theme', theme); },
+            set: async ({ theme, language }) => {
+              if (theme) localStorage.setItem('mock-theme', theme);
+              if (language) localStorage.setItem('mock-language', language);
+            },
           },
           onChanged: { addListener: callback => listeners.push(callback) },
         },
@@ -163,6 +167,15 @@ async function main() {
     assert.equal(await page.locator('#discovery-settings').evaluate(element => element === document.activeElement), true);
     assert.equal(await page.locator('#quality option').count(), 4);
     assert.equal(await page.locator('.quality-option').count(), 3);
+    const selectedQuality = await page.locator('#quality').inputValue();
+    const requestsBeforeSwitch = await page.evaluate(() => window.actions.filter(action => action.action === 'analyze').length);
+    await page.getByRole('button', { name: 'Switch to English' }).click();
+    assert.equal(await page.locator('html').getAttribute('dir'), 'ltr');
+    assert.match(await page.locator('#download').innerText(), /^Download video/);
+    assert.equal(await page.locator('#quality').inputValue(), selectedQuality);
+    assert.equal(await page.evaluate(() => window.actions.filter(action => action.action === 'analyze').length), requestsBeforeSwitch);
+    await page.getByRole('button', { name: 'التبديل إلى العربية' }).click();
+    assert.equal(await page.locator('html').getAttribute('dir'), 'rtl');
     assert.equal(await page.locator('#brand img').evaluate(element => element.complete && element.naturalWidth > 0), true);
     assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
     await page.getByRole('switch', { name: 'الوضع الداكن' }).click();
@@ -244,6 +257,11 @@ async function main() {
     assert.equal(await page.evaluate(() => window.actions.find(action => action.action === 'download').choice), '720');
     assert.equal(await page.locator('#tab-downloads').getAttribute('aria-selected'), 'true');
     assert.match(await page.locator('.job-percent').innerText(), /45%/);
+    await page.getByRole('button', { name: 'Switch to English' }).click();
+    assert.equal(await page.locator('.job-status').innerText(), 'Downloading');
+    assert.equal(await page.locator('.job-percent').innerText(), '45%');
+    assert.equal(await page.locator('#tab-downloads').getAttribute('aria-selected'), 'true');
+    await page.getByRole('button', { name: 'التبديل إلى العربية' }).click();
     assert.equal(await page.locator('.job-destination').innerText(), 'D:\\الفيديوهات المختارة');
     await page.locator('.cancel').focus();
     await page.evaluate(() => window.progressJob(55));
@@ -386,17 +404,46 @@ async function main() {
     await themePopup.getByRole('switch').click();
     assert.equal(await themePopup.locator('html').getAttribute('data-theme'), 'light');
     await themePopup.waitForFunction(async () => (await chrome.storage.local.get('theme')).theme === 'light');
+    await themePopup.getByRole('button', { name: 'Switch to English' }).click();
+    await themePopup.getByRole('heading', { name: 'Companion disconnected' }).waitFor();
+    const [about] = await Promise.all([
+      context.waitForEvent('page'),
+      themePopup.getByRole('link', { name: 'About', exact: true }).click(),
+    ]);
+    await about.getByRole('heading', { name: 'About VidRush' }).waitFor();
+    assert.equal(new URL(about.url()).pathname, '/about.html');
+    assert.equal(await about.locator('#about-version').innerText(), 'v' + manifest.version);
+    assert.equal(await about.locator('html').getAttribute('data-theme'), 'light');
+    assert.equal(await about.getByRole('link', { name: 'Connect on Facebook' }).getAttribute('href'), 'https://www.facebook.com/mahmoudsaaadallah/');
+    assert.equal(await about.getByRole('link', { name: 'Connect on LinkedIn' }).getAttribute('href'), 'https://www.linkedin.com/in/mahmoudsaaadallah/');
+    for (const width of [375, 768, 1280]) {
+      await about.setViewportSize({ width, height: 600 });
+      assert.equal(await about.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    }
+    await about.setViewportSize({ width: 520, height: 350 });
+    await about.screenshot({ path: path.join(artifacts, 'about-english.png') });
+    await about.getByRole('button', { name: 'التبديل إلى العربية' }).click();
+    await about.getByRole('heading', { name: 'عن VidRush' }).waitFor();
+    assert.equal(await about.locator('html').getAttribute('dir'), 'rtl');
+    await themePopup.getByRole('heading', { name: 'البرنامج المساعد غير متصل' }).waitFor();
+    await about.screenshot({ path: path.join(artifacts, 'about-arabic.png') });
+    await about.getByRole('button', { name: 'Switch to English' }).click();
+    await about.waitForFunction(async () => (await chrome.storage.local.get('language')).language === 'en');
+    await about.close();
     await themePopup.evaluate(() => localStorage.setItem('vidrush-theme', 'dark'));
     await context.close();
     context = await chromium.launchPersistentContext(profile, launchOptions);
     themePopup = await openThemePopup(context);
     assert.equal(await themePopup.locator('html').getAttribute('data-theme'), 'light');
+    assert.equal(await themePopup.locator('html').getAttribute('lang'), 'en');
+    await themePopup.getByRole('button', { name: 'التبديل إلى العربية' }).click();
+    await themePopup.waitForFunction(async () => (await chrome.storage.local.get('language')).language === 'ar');
     await themePopup.getByRole('switch').click();
     await themePopup.waitForFunction(async () => (await chrome.storage.local.get('theme')).theme === 'dark');
     await themePopup.close();
     themePopup = await openThemePopup(context);
     assert.equal(await themePopup.locator('html').getAttribute('data-theme'), 'dark');
-    console.log('Theme choice persisted in real chrome.storage.local across popup reopening and browser restart.');
+    console.log('Theme and language persisted across browser restart. Localized About opened without the companion; contact links and responsive layout passed.');
     await context.close();
     await require('./discovery-browser-test.cjs').run(chromium, extensionPath);
     await require('./browser-transfer-browser-test.cjs').run(chromium, extensionPath);

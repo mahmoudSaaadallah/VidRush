@@ -18,8 +18,15 @@ body {
 
 .about-header img { flex-shrink: 0; }
 .about-header h1 { margin: 0; font-size: 20px; }
-.about-header p { margin: 2px 0 0; color: var(--muted); }
-#about-version { margin-inline-start: 8px; white-space: nowrap; }
+.about-header p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  margin: 2px 0 0;
+  color: var(--muted);
+}
+.about-header .language-toggle { margin-inline-start: auto; }
+#about-version { white-space: nowrap; }
 
 .about-card {
   padding: 16px;
@@ -47,3 +54,5 @@ body {
 }
 
 .about-links a:hover { background: var(--surface-hover); }
+[dir="rtl"] .external-arrow { transform: scaleX(-1); }
+#about-notice { color: var(--error); }
