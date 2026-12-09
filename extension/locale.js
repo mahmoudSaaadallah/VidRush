@@ -78,7 +78,7 @@ const vidrushLocale = (() => {
     'تواصل معي': 'Get in touch',
     'تواصل معي على LinkedIn.': 'Connect with me on LinkedIn.',
     'تابعني على Facebook.': 'Find me on Facebook.',
-    'لو عندك ملاحظات عن الـSkill دي، راسلني عبر حسابي على Agensi.': 'For feedback about this skill, message me through my Agensi creator profile.',
+    'راسلني بالبريد الإلكتروني': 'Email me',
     'استكشف مشاريعي مفتوحة المصدر على GitHub.': 'Explore my open-source projects on GitHub.',
     'مفتوح…': 'Open…',
     'تعذّر إكمال الطلب. أعد المحاولة.': 'Could not complete the request. Try again.',

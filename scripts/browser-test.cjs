@@ -418,7 +418,7 @@ async function main() {
     assert.deepEqual(await contact.getByRole('link').evaluateAll(links => links.map(link => link.href)), [
       'https://www.linkedin.com/in/mahmoudsaaadallah/',
       'https://www.facebook.com/mahmoudsaaadallah/',
-      'https://www.agensi.io/creators/mahmoudsaadallah',
+      'mailto:mahmoud.saadallah73@gmail.com',
       'https://github.com/mahmoudSaaadallah',
     ]);
     assert.match(await about.locator('.about-card p').innerText(), /creator of Fullstack Engineering Workflow/);
