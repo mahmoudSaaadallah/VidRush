@@ -37,6 +37,7 @@ body {
 
 .about-card h2 { margin: 0; font-size: 18px; }
 .about-card p { margin: 8px 0 16px; color: var(--muted); }
+.about-card h3 { margin: 0 0 8px; font-size: 15px; }
 .about-links { display: grid; gap: 8px; }
 
 .about-links a {
@@ -54,5 +55,6 @@ body {
 }
 
 .about-links a:hover { background: var(--surface-hover); }
+.external-arrow { flex-shrink: 0; }
 [dir="rtl"] .external-arrow { transform: scaleX(-1); }
 #about-notice { color: var(--error); }

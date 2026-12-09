@@ -414,16 +414,24 @@ async function main() {
     assert.equal(new URL(about.url()).pathname, '/about.html');
     assert.equal(await about.locator('#about-version').innerText(), 'v' + manifest.version);
     assert.equal(await about.locator('html').getAttribute('data-theme'), 'light');
-    assert.equal(await about.getByRole('link', { name: 'Connect on Facebook' }).getAttribute('href'), 'https://www.facebook.com/mahmoudsaaadallah/');
-    assert.equal(await about.getByRole('link', { name: 'Connect on LinkedIn' }).getAttribute('href'), 'https://www.linkedin.com/in/mahmoudsaaadallah/');
+    const contact = about.getByRole('navigation', { name: 'Get in touch' });
+    assert.deepEqual(await contact.getByRole('link').evaluateAll(links => links.map(link => link.href)), [
+      'https://www.linkedin.com/in/mahmoudsaaadallah/',
+      'https://www.facebook.com/mahmoudsaaadallah/',
+      'https://www.agensi.io/creators/mahmoudsaadallah',
+      'https://github.com/mahmoudSaaadallah',
+    ]);
+    assert.match(await about.locator('.about-card p').innerText(), /creator of Fullstack Engineering Workflow/);
     for (const width of [375, 768, 1280]) {
       await about.setViewportSize({ width, height: 600 });
       assert.equal(await about.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     }
-    await about.setViewportSize({ width: 520, height: 350 });
+    await about.setViewportSize({ width: 520, height: 520 });
     await about.screenshot({ path: path.join(artifacts, 'about-english.png') });
     await about.getByRole('button', { name: 'التبديل إلى العربية' }).click();
     await about.getByRole('heading', { name: 'عن VidRush' }).waitFor();
+    await about.getByRole('navigation', { name: 'تواصل معي' }).waitFor();
+    assert.match(await about.locator('.about-card p').innerText(), /أنا محمود سعد الله/);
     assert.equal(await about.locator('html').getAttribute('dir'), 'rtl');
     await themePopup.getByRole('heading', { name: 'البرنامج المساعد غير متصل' }).waitFor();
     await about.screenshot({ path: path.join(artifacts, 'about-arabic.png') });
