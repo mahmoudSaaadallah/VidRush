@@ -96,6 +96,14 @@ The **`تحديث`** (Refresh) circular-arrow button reads the active tab's curr
 
 Click the switch beside **`الوضع الداكن`** (Dark mode) near the top of the popup. On means dark; off means light. VidRush starts in dark mode and remembers your choice automatically, including after you close the popup or restart Chrome. No companion connection is needed to change the theme.
 
+### Switch between Arabic and English
+
+Click the globe next to the connection status to switch languages. **EN** switches to English and **ع** switches to Arabic. VidRush remembers your choice across popup openings and browser restarts. Switching languages keeps the current download selection and progress.
+
+### About VidRush and contacting the developer
+
+Click **About** (or **`عن الإضافة`**) at the bottom of the popup. The page opens in its own browser tab and shows the developer’s details, Facebook and LinkedIn links, and your installed VidRush version. You can open it even if the companion app is disconnected.
+
 ### Choose the original audio or another language
 
 Some YouTube videos have an original recording and several dubbed audio tracks. VidRush lists the downloadable languages reported by yt-dlp under **`المسار الصوتي`** (Audio track), above the quality choices.
@@ -244,7 +252,7 @@ Use VidRush for videos you own or have permission to download.
 
 ### Check which version is installed
 
-The bottom of the VidRush popup shows its installed extension version, for example **v0.5.0**, even if the companion is disconnected. Chrome also shows it on VidRush's card at `chrome://extensions`. The nearby version number belongs to the separate download engine.
+The bottom of the VidRush popup shows its installed extension version, for example **v0.6.0**, even if the companion is disconnected. Chrome also shows it on VidRush's card at `chrome://extensions`. The nearby version number belongs to the separate download engine.
 
 Every delivered update receives a higher extension version. Fixes use a patch bump (for example, 0.2.0 → 0.2.1); new features use a minor bump (0.2.1 → 0.3.0). Pull request checks reject an unchanged or lower version and mismatched project version files.
 
