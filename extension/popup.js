@@ -1,6 +1,7 @@
 'use strict';
 
 const $ = id => document.getElementById(id);
+const { translate, bind: uiText } = vidrushLocale;
 let activeTab;
 let media;
 let analyzing = false;
@@ -55,12 +56,12 @@ function renderDestination(value) {
   $('destination-path').title = destination.downloadDir || '';
   $('folder').title = destination.downloadDir || '';
   $('choose-folder').disabled = !connected || !folderFeatures || destination.choosingFolder;
-  $('choose-folder').textContent = destination.choosingFolder ? 'مفتوح…' : 'تغيير';
+  uiText($('choose-folder'), destination.choosingFolder ? 'مفتوح…' : 'تغيير');
   $('destination').setAttribute('aria-busy', String(destination.choosingFolder));
   $('download').disabled = !connected || !media || destination.choosingFolder;
   if (!media) {
     const downloadSpan = $('download')?.querySelector('span');
-    if (downloadSpan) text(downloadSpan, 'تحميل الفيديو');
+    if (downloadSpan) uiText(downloadSpan, 'تحميل الفيديو');
   }
 }
 
@@ -75,7 +76,7 @@ async function call(action, data = {}) {
 }
 
 function notice(value, type = '') {
-  text($('notice'), value);
+  uiText($('notice'), value);
   $('notice').className = 'notice ' + type;
   $('notice').hidden = !value;
 }
@@ -87,7 +88,7 @@ function bytes(value) {
 }
 
 function qualityTitle(choice) {
-  return choice.height ? choice.height + 'p' : choice.label.match(/\d+p/)?.[0] || 'الأصلية';
+  return choice.height ? choice.height + 'p' : choice.label.match(/\d+p/)?.[0] || translate('الأصلية');
 }
 
 function saveAudioSelection() {
@@ -100,12 +101,13 @@ function saveAudioSelection() {
 }
 
 function audioTrackLabel(track) {
-  let name = track.language || 'لغة غير محددة';
+  let name = track.language || translate('لغة غير محددة');
   if (track.language) {
-    try { name = new Intl.DisplayNames(['ar'], { type: 'language' }).of(track.language.replace(/-desc$/i, '').replaceAll('_', '-')) || track.label; }
+    try { name = new Intl.DisplayNames([document.documentElement.lang], { type: 'language' }).of(track.language.replace(/-desc$/i, '').replaceAll('_', '-')) || track.label; }
     catch { name = track.label; }
   }
-  return name + (track.isDescriptive ? ' · وصف صوتي' : '') + (track.isOriginal ? ' · الأصلي' : track.isDefault ? ' · الافتراضي من المصدر' : '');
+  const details = [track.isDescriptive && translate('وصف صوتي'), track.isOriginal ? translate('الأصلي') : track.isDefault && translate('الافتراضي من المصدر')];
+  return [name, ...details.filter(Boolean)].join(' · ');
 }
 
 function renderAudioTracks(preferredId) {
@@ -120,7 +122,7 @@ function renderAudioTracks(preferredId) {
   $('audio-track').value = selectedId || tracks[0]?.id || '';
   $('audio-picker').hidden = media.browser || !tracks.length || (tracks.length === 1 && !tracks[0].language);
   $('audio-track').disabled = tracks.length < 2;
-  text($('audio-hint'), tracks.some(track => track.isOriginal)
+  uiText($('audio-hint'), tracks.some(track => track.isOriginal)
     ? 'اختار لغة الصوت للملف اللي هيتحمّل.' : 'المصدر لم يحدّد التراك الأصلي. اختار اللغة المناسبة.');
 }
 
@@ -134,9 +136,9 @@ function updateQuality() {
   text($('quality-details'), details.join(' · ') || selected.label);
   const title = qualityTitle(selected);
   const track = media.audioTracks?.find(track => track.id === selected.audioTrackId);
-  text($('audio-note'), track?.language ? audioTrackLabel(track) : media.browser ? 'الملف حسب المصدر' : 'الصوت مضمّن');
+  uiText($('audio-note'), track?.language ? audioTrackLabel(track) : media.browser ? 'الملف حسب المصدر' : 'الصوت مضمّن');
   const downloadSpan = $('download')?.querySelector('span');
-  if (downloadSpan) text(downloadSpan, title ? 'تحميل الفيديو (' + title + ')' : 'تحميل الفيديو');
+  if (downloadSpan) uiText(downloadSpan, title ? 'تحميل الفيديو ({quality})' : 'تحميل الفيديو', { quality: title });
 }
 
 function renderQualities(preferred) {
@@ -188,13 +190,17 @@ function showMedia(result) {
   media = result;
   const saved = audioSelections[media.token];
   $('browser-note').hidden = !media.browser;
-  text($('audio-note'), media.browser ? 'الملف حسب المصدر' : 'الصوت مضمّن');
+  uiText($('audio-note'), media.browser ? 'الملف حسب المصدر' : 'الصوت مضمّن');
   text($('title'), media.title); $('title').title = media.title;
   text($('extractor'), media.site);
   text($('duration'), media.duration ? Math.floor(media.duration / 60) + ':' + String(Math.floor(media.duration % 60)).padStart(2, '0') : '');
   $('video-source').replaceChildren();
   for (const source of media.detectedSources || []) {
-    const option = document.createElement('option'); option.value = source.index; option.textContent = source.label;
+    const option = document.createElement('option');
+    option.value = source.index;
+    const [kind, ...details] = source.label.split(' · ');
+    option.textContent = Number.isInteger(source.index) || source.label === 'فيديو جاهز'
+      ? [translate(kind), ...details].join(' · ') : source.label;
     $('video-source').append(option);
   }
   $('video-source').value = String(media.sourceIndex ?? 0);
@@ -215,7 +221,7 @@ function showPreparation(state) {
     showPlaceholder(false); notice('جارٍ تجهيز الجودات في الخلفية…');
   } else {
     showPlaceholder(true);
-    text($('placeholder-message'), 'شغّل الفيديو داخل الصفحة لاكتشافه تلقائيًا.');
+    uiText($('placeholder-message'), 'شغّل الفيديو داخل الصفحة لاكتشافه تلقائيًا.');
     notice(state.status === 'error' ? state.error : '', state.status === 'error' ? 'error' : '');
   }
 }
@@ -226,11 +232,12 @@ async function refreshCaptureState() {
   $('start-discovery').hidden = !status.enabled || status.active;
   $('stop-discovery').hidden = !status.active;
   $('disable-discovery').hidden = !status.enabled;
-  text($('capture-status'), status.active ? 'التجهيز التلقائي شغال · الفيديوهات الجاهزة: ' + status.count : status.enabled ? 'التجهيز التلقائي متوقف. اضغط تشغيل لاستئنافه.' : 'الفحص الشامل غير مفعّل.');
+  uiText($('capture-status'), status.active ? 'التجهيز التلقائي شغال · الفيديوهات الجاهزة: {count}' : status.enabled ? 'التجهيز التلقائي متوقف. اضغط تشغيل لاستئنافه.' : 'الفحص الشامل غير مفعّل.', { count: status.count });
 }
 
 function createJob(job) {
   const article = $('job-template').content.firstElementChild.cloneNode(true);
+  vidrushLocale.register(article);
   article.dataset.jobId = job.id;
   const cancel = article.querySelector('.cancel');
   cancel.addEventListener('click', async () => {
@@ -254,7 +261,7 @@ function renderJobs(values) {
   $('empty').hidden = jobs.length > 0;
   text($('downloads-count'), jobs.length);
   $('downloads-count').hidden = jobs.length === 0;
-  $('tab-downloads').setAttribute('aria-label', jobs.length ? 'التحميلات، ' + jobs.length : 'التحميلات');
+  uiText($('tab-downloads'), jobs.length ? 'التحميلات، {count}' : 'التحميلات', { count: jobs.length }, 'aria-label');
   const retained = new Set(jobs.map(job => job.id));
   for (const [id, node] of jobElements) {
     if (!retained.has(id)) { node.remove(); jobElements.delete(id); }
@@ -269,7 +276,7 @@ function renderJobs(values) {
     text(article.querySelector('.job-title'), job.title);
     article.querySelector('.job-title').title = job.title;
     text(article.querySelector('.job-quality'), job.quality);
-    text(article.querySelector('.job-status'), labels[job.status] || job.status);
+    uiText(article.querySelector('.job-status'), labels[job.status] || job.status);
     text(article.querySelector('.job-percent'), job.status === 'downloading' ? (job.percent || 0) + '%' : '');
     const progress = article.querySelector('progress');
     progress.hidden = !active;
@@ -277,8 +284,10 @@ function renderJobs(values) {
     article.querySelector('.job-icon use').setAttribute('href', job.status === 'completed' ? '#i-check' : '#i-film');
     article.querySelector('.job-transfer').hidden = !active;
     text(article.querySelector('.job-speed'), job.status === 'downloading' && job.speed ? bytes(job.speed) + '/s' : '');
-    text(article.querySelector('.job-eta'), job.status === 'downloading' && Number.isFinite(job.eta)
-      ? job.eta >= 60 ? 'باقي ' + Math.ceil(job.eta / 60) + ' دقيقة' : 'باقي ' + Math.max(0, Math.ceil(job.eta)) + ' ثانية' : '');
+    const hasEta = job.status === 'downloading' && Number.isFinite(job.eta);
+    const inMinutes = job.eta >= 60;
+    uiText(article.querySelector('.job-eta'), hasEta ? (inMinutes ? 'باقي {count} دقيقة' : 'باقي {count} ثانية') : '',
+      hasEta ? { count: Math.max(0, Math.ceil(job.eta / (inMinutes ? 60 : 1))) } : undefined);
     const cancel = article.querySelector('.cancel');
     cancel.hidden = !active;
     cancel.disabled = cancelling.has(job.id);
@@ -290,12 +299,19 @@ function renderJobs(values) {
     open.disabled = !folderFeatures;
     const error = article.querySelector('.job-error');
     error.hidden = !job.error;
-    text(error, job.error || '');
+    uiText(error, job.error || '');
   }
 }
 
 function showPlaceholder(show) {
   $('video-placeholder').hidden = !show;
+}
+
+function renderSite() {
+  let label;
+  try { label = new URL(activeTab.url).hostname; }
+  catch { label = 'افتح صفحة الفيديو'; }
+  uiText($('site'), label);
 }
 
 async function analyze(refresh = false, scanPlayer = false) {
@@ -305,15 +321,14 @@ async function analyze(refresh = false, scanPlayer = false) {
   if (analyzing && tab?.id === activeTab?.id && tab?.url === activeTab?.url) return;
   const sequence = ++analysisSequence;
   activeTab = tab;
-  try { $('site').textContent = new URL(activeTab.url).hostname; }
-  catch { $('site').textContent = 'افتح صفحة الفيديو'; }
+  renderSite();
   let prepared;
   if (!refresh) prepared = await call('preparation', { tabId: tab?.id, url: tab?.url }).catch(() => null);
   if (sequence !== analysisSequence) return;
   if (prepared?.media) showPreparation(prepared);
   else media = null;
   playerOrigins = [];
-  text($('placeholder-message'), 'افتح صفحة فيديو لعرض الجودات المتاحة.');
+  uiText($('placeholder-message'), 'افتح صفحة فيديو لعرض الجودات المتاحة.');
   $('scan-player').hidden = true;
   $('scan-hint').hidden = true;
   $('video').hidden = !media;
@@ -351,7 +366,7 @@ async function analyze(refresh = false, scanPlayer = false) {
   } catch (error) {
     if (sequence === analysisSequence) {
       playerOrigins = error.playerOrigins || [];
-      if (playerOrigins.length) text($('placeholder-message'), 'الفيديو موجود داخل مشغّل مضمّن في الصفحة.');
+      if (playerOrigins.length) uiText($('placeholder-message'), 'الفيديو موجود داخل مشغّل مضمّن في الصفحة.');
       $('scan-player').hidden = !playerOrigins.length;
       $('scan-hint').hidden = !playerOrigins.length;
       notice(playerOrigins.length ? 'فعّل الفحص التلقائي مرة واحدة للوصول إلى المشغّلات المضمّنة، ثم هنفحصها تلقائيًا.' : error.message, playerOrigins.length ? '' : 'error'); showPlaceholder(true);
@@ -376,7 +391,7 @@ async function initialize() {
     folderFeatures = companion.capabilities?.folderPicker === true && companion.capabilities?.openFolder === true;
     const helperCurrent = folderFeatures && companion.capabilities?.audioTracks === true;
     $('helper-update').hidden = helperCurrent;
-    text($('connection-label'), helperCurrent ? 'متصل' : 'يحتاج تحديث');
+    uiText($('connection-label'), helperCurrent ? 'متصل' : 'يحتاج تحديث');
     $('connection').className = helperCurrent ? 'badge connected' : 'badge needs-update';
     $('folder').disabled = !folderFeatures;
     $('refresh').disabled = false;
@@ -394,7 +409,7 @@ async function initialize() {
     $('video').hidden = true;
     $('helper-update').hidden = true;
     showPlaceholder(false);
-    text($('connection-label'), 'غير متصل');
+    uiText($('connection-label'), 'غير متصل');
     $('connection').className = 'badge';
     $('folder').disabled = true;
     $('refresh').disabled = true;
@@ -407,6 +422,12 @@ async function initialize() {
 
 $('extension-id').value = chrome.runtime.id;
 text($('extension-version'), 'v' + chrome.runtime.getManifest().version);
+vidrushLocale.onChange(() => {
+  if (!media || $('video').hidden) return;
+  const expanded = $('quality-more').open;
+  showMedia(media);
+  $('quality-more').open = expanded;
+});
 $('theme-toggle').addEventListener('click', () => {
   themeRevision++;
   const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
@@ -452,7 +473,7 @@ $('video-source').addEventListener('change', async () => {
 });
 $('discovery-settings').addEventListener('click', () => {
   $('discovery-dialog').showModal();
-  void refreshCaptureState().catch(error => text($('capture-status'), error.message));
+  void refreshCaptureState().catch(error => uiText($('capture-status'), error.message));
   capturePoll = setInterval(() => { void refreshCaptureState().catch(() => {}); }, 2000);
 });
 $('close-discovery').addEventListener('click', () => $('discovery-dialog').close());
@@ -466,24 +487,24 @@ $('enable-discovery').addEventListener('click', async () => {
   $('enable-discovery').disabled = true;
   try {
     const granted = await chrome.permissions.request({ origins: SCAN_ORIGINS });
-    if (!granted) { text($('capture-status'), 'لم يتم منح الصلاحية. الفحص الشامل لم يتفعّل.'); return; }
+    if (!granted) { uiText($('capture-status'), 'لم يتم منح الصلاحية. الفحص الشامل لم يتفعّل.'); return; }
     await startCapture();
     await analyze(true, true);
-  } catch (error) { text($('capture-status'), error.message); }
+  } catch (error) { uiText($('capture-status'), error.message); }
   finally { $('enable-discovery').disabled = false; }
 });
-$('start-discovery').addEventListener('click', () => { void startCapture().catch(error => text($('capture-status'), error.message)); });
+$('start-discovery').addEventListener('click', () => { void startCapture().catch(error => uiText($('capture-status'), error.message)); });
 async function stopCapture() { await call('stopCapture', { tabId: activeTab?.id }); await refreshCaptureState(); }
-$('stop-discovery').addEventListener('click', () => { void stopCapture().catch(error => text($('capture-status'), error.message)); });
+$('stop-discovery').addEventListener('click', () => { void stopCapture().catch(error => uiText($('capture-status'), error.message)); });
 $('disable-discovery').addEventListener('click', async () => {
   $('disable-discovery').disabled = true;
   try {
     await call('stopCapture', { tabId: activeTab?.id });
     const removed = await chrome.permissions.remove({ origins: SCAN_ORIGINS }).catch(() => false);
     await refreshCaptureState();
-    if (!removed) text($('capture-status'), 'التجهيز التلقائي متوقف. لتغيير وصول المواقع، افتح تفاصيل VidRush في chrome://extensions.');
+    if (!removed) uiText($('capture-status'), 'التجهيز التلقائي متوقف. لتغيير وصول المواقع، افتح تفاصيل VidRush في chrome://extensions.');
   }
-  catch (error) { text($('capture-status'), error.message); }
+  catch (error) { uiText($('capture-status'), error.message); }
   finally { $('disable-discovery').disabled = false; }
 });
 $('scan-player').addEventListener('click', async () => {
@@ -510,7 +531,7 @@ $('choose-folder').addEventListener('click', async () => {
     const result = await call('chooseFolder');
     renderDestination(result);
     notice('');
-    text($('action-status'), result.cancelled ? 'لم يتغيّر مجلد الحفظ.' : 'تم حفظ مكان التحميل.');
+    uiText($('action-status'), result.cancelled ? 'لم يتغيّر مجلد الحفظ.' : 'تم حفظ مكان التحميل.');
   } catch (error) { renderDestination({ choosingFolder: false }); notice(error.message, 'error'); }
 });
 $('download').addEventListener('click', async () => {
@@ -533,12 +554,14 @@ chrome.storage.onChanged.addListener((changes, area) => {
   }
 });
 (async () => {
-  await loadTheme();
+  await Promise.all([
+    loadTheme(),
+    vidrushLocale.initialize(() => notice('تعذّر حفظ اختيار اللغة. جرّب مرة أخرى.', 'error')),
+  ]);
   const stored = await chrome.storage.session.get(['jobs', 'audioSelections']);
   audioSelections = stored.audioSelections || {};
   renderJobs(stored.jobs || []);
   [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  try { $('site').textContent = new URL(activeTab.url).hostname; }
-  catch { $('site').textContent = 'افتح صفحة الفيديو'; }
+  renderSite();
   await initialize();
 })().catch(error => notice(error.message, 'error'));

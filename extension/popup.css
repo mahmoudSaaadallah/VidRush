@@ -99,6 +99,26 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
   min-height: 52px;
 }
 
+.header-actions { display: flex; align-items: center; gap: 8px; }
+
+.language-toggle {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.language-toggle .icon { width: 16px; height: 16px; }
+.language-toggle:hover:enabled { background: var(--surface-hover); }
+
 #brand {
   display: flex;
   align-items: center;
@@ -300,7 +320,8 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 .source-icon { color: var(--primary); }
 .source-copy { flex: 1; min-width: 0; }
 .field-label { display: block; color: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.3px; }
-#site { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: right; font-size: 13px; font-weight: 600; color: var(--text); }
+#site { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: start; font-size: 13px; font-weight: 600; color: var(--text); }
+[dir="rtl"] #site { text-align: end; }
 
 .outline-button {
   display: inline-flex;
@@ -401,7 +422,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visibl
 }
 
 #quality-more { font-size: 12px; }
-#quality-more summary { color: var(--primary); font-weight: 600; text-align: left; min-height: 24px; }
+#quality-more summary { color: var(--primary); font-weight: 600; text-align: end; min-height: 24px; }
 #quality-more[open] { width: 100%; }
 .section-heading:has(#quality-more[open]) { flex-wrap: wrap; }
 
@@ -585,11 +606,19 @@ footer {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  column-gap: 8px;
   color: var(--muted);
   font-size: 11px;
   font-weight: 500;
   border-top: 1px solid var(--border);
   background: var(--surface);
+}
+
+footer .about-link {
+  color: var(--text);
+  padding-block: 4px;
+  text-underline-offset: 3px;
 }
 
 .notice {
@@ -622,7 +651,7 @@ footer {
 
 .update-card { color: var(--warning); background: var(--warning-bg); border-color: rgba(251, 191, 36, 0.3); }
 .update-card p, .setup-card p { margin: 7px 0; font-size: 12px; }
-.update-card ol, .setup-card ol { padding-right: 20px; font-size: 12px; margin: 10px 0; }
+.update-card ol, .setup-card ol { padding-inline-start: 20px; font-size: 12px; margin: 10px 0; }
 .update-card li, .setup-card li { margin: 5px 0; }
 .warning-button { background: #f59e0b; color: #fff; }
 .warning-button:hover:enabled { background: #d97706; }
@@ -652,7 +681,8 @@ footer {
 .job-icon { color: var(--primary); width: 24px; height: 24px; }
 .job-copy { flex: 1; min-width: 0; }
 .job-title { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; font-weight: 700; }
-.job-quality { display: block; text-align: right; color: var(--muted); font-size: 11px; margin-top: 2px; }
+.job-quality { display: block; text-align: start; color: var(--muted); font-size: 11px; margin-top: 2px; }
+[dir="rtl"] .job-quality { text-align: end; }
 .job-progress-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 0 6px; font-size: 12px; font-weight: 600; }
 .job-status { color: var(--primary); }
 .job-percent { font-variant-numeric: tabular-nums; }
