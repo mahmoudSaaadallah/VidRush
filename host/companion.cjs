@@ -6,7 +6,8 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { createInterface } = require('node:readline');
-const { validateUrl, buildMedia, publicMedia, baseArgs, downloadArgs, sourceArgs, safeError, mergePairedInfos } = require('./media.cjs');
+const { validateUrl, buildMedia, publicMedia, directPlan, baseArgs, downloadArgs, sourceArgs, safeError, mergePairedInfos } = require('./media.cjs');
+const { ResumableDownloads } = require('./resumable.cjs');
 const { selectFolder, saveDownloadDirectory } = require('./folders.cjs');
 const { openFolder } = require('./open-folder.cjs');
 const { browserMedia, BrowserDownload } = require('./browser-download.cjs');
@@ -25,6 +26,7 @@ class Companion {
     this.inspectionControllers = new Map();
     this.choosingFolder = false;
     this.configPath = options.configPath;
+    this.resumable = new ResumableDownloads(this, this.configPath);
     this.pickFolder = options.selectFolder || selectFolder;
   }
 
@@ -133,6 +135,12 @@ class Companion {
     }
   }
 
+  checkDownloadSlot() {
+    if ([...this.jobs.values()].filter(job => ['downloading', 'processing'].includes(job.status)).length >= 2) {
+      throw new Error('Two downloads are already running. Wait for one to finish.');
+    }
+  }
+
   async handle(message) {
     const { id, action } = message || {};
     if (typeof id !== 'string' || id.length > 100) return;
@@ -142,7 +150,7 @@ class Companion {
         this.versionPromise ||= this.run(['--version'], { timeout: 15000 }).then(version => version.trim()).catch(error => { this.versionPromise = null; throw error; });
         const version = await this.versionPromise;
         data = { version, ffmpeg: !!this.config.ffmpegPath, downloadDir: this.config.downloadDir, choosingFolder: this.choosingFolder,
-          protocolVersion: 8, capabilities: { audioTracks: true, folderPicker: true, openFolder: true, pageSources: true, sourceContext: true, browserTransfer: true, browserQualities: true, analysisCache: true, pairedStreams: true, cancelInspection: true, mediaExpiryEvents: true } };
+          protocolVersion: 9, capabilities: { pauseResume: !!this.resumable.store, audioTracks: true, folderPicker: true, openFolder: true, pageSources: true, sourceContext: true, browserTransfer: true, browserQualities: true, analysisCache: true, pairedStreams: true, cancelInspection: true, mediaExpiryEvents: true } };
       } else if (action === 'cancelInspection') {
         this.inspectionControllers.get(message.requestId)?.abort();
         data = { cancelled: true };
@@ -213,26 +221,35 @@ class Companion {
         const media = this.media.get(message.token);
         const choice = media?.options.find(option => option.id === message.choice);
         if (!choice) throw new Error('This quality selection has expired. Analyze the video again.');
-        if ([...this.jobs.values()].filter(job => ['downloading', 'processing'].includes(job.status)).length >= 2) {
-          throw new Error('Two downloads are already running. Wait for one to finish.');
-        }
+        this.checkDownloadSlot();
         fs.mkdirSync(this.config.downloadDir, { recursive: true });
         const track = media.audioTracks?.find(track => track.id === choice.audioTrackId);
         const quality = choice.label + (track?.language ? ` · ${track.label}${track.isOriginal ? ' (Original)' : ''}` : '');
         const job = { id: randomUUID(), title: media.title, quality, downloadDir: this.config.downloadDir, status: 'downloading', percent: 0, createdAt: Date.now() };
         this.jobs.set(job.id, job);
         while (this.jobs.size > 30) {
-          const old = [...this.jobs.values()].find(item => !['downloading', 'processing'].includes(item.status));
+          const old = [...this.jobs.values()].find(item => !['downloading', 'processing', 'paused'].includes(item.status));
           if (!old) break;
           this.jobs.delete(old.id);
         }
+        const plan = this.resumable.store && directPlan(media, choice);
+        const normal = () => this.startJob(job, media.url, choice, media.referer, media.context, media.pairedInfo);
         if (media.browser) this.browserJobs.set(job.id, new BrowserDownload(job, choice, value => this.update(value), this.config.ffmpegPath, (args, opts) => this.run(args, opts)));
-        else this.startJob(job, media.url, choice, media.referer, media.context, media.pairedInfo);
+        else if (plan) {
+          try { this.resumable.launch(job, { ...plan, container: choice.container }, normal); }
+          catch (error) { this.jobs.delete(job.id); throw error; }
+        } else normal();
         data = this.publicJob(job);
-      } else if (action === 'cancel') {
+      } else if (['cancel', 'pause', 'resume'].includes(action)) {
         const job = this.jobs.get(message.jobId);
         if (!job) throw new Error('Download not found.');
-        if (['downloading', 'processing'].includes(job.status)) {
+        if (action === 'resume') {
+          if (job.status !== 'paused') throw new Error('This download is not paused.');
+          this.checkDownloadSlot();
+          this.resumable.launch(job);
+          this.update(job);
+        } else if (action === 'pause') await this.resumable.pause(job);
+        else if (!await this.resumable.cancel(job, message.discard === true) && ['downloading', 'processing'].includes(job.status)) {
           job.status = 'cancelled';
           this.browserJobs.get(job.id)?.cancel(); this.browserJobs.delete(job.id);
           this.stop(job.child);
@@ -240,6 +257,7 @@ class Companion {
         }
         data = this.publicJob(job);
       } else if (action === 'status') {
+        await this.resumable.restore();
         data = [...this.jobs.values()].map(job => this.publicJob(job));
       } else if (action === 'openFolder') {
         const job = message.jobId ? this.jobs.get(message.jobId) : null;
@@ -324,7 +342,13 @@ class Companion {
     });
   }
 
-  close() { for (const child of this.children) this.stop(child); for (const transfer of this.browserJobs.values()) transfer.cancel(); this.browserJobs.clear(); }
+  close() {
+    const saving = this.resumable.close();
+    for (const child of this.children) this.stop(child);
+    for (const transfer of this.browserJobs.values()) transfer.cancel();
+    this.browserJobs.clear();
+    return saving;
+  }
 }
 
 module.exports = { Companion };

@@ -15,6 +15,9 @@ test('offline update preserves configuration and binaries and installs folder sc
   fs.writeFileSync(path.join(installRoot, 'config.json'), config);
   fs.mkdirSync(path.join(installRoot, 'bin')); fs.writeFileSync(path.join(installRoot, 'bin', 'keep.txt'), 'existing tools');
   fs.mkdirSync(path.join(installRoot, 'host')); fs.writeFileSync(path.join(installRoot, 'host', 'companion.cjs'), 'old code');
+  fs.mkdirSync(path.join(installRoot, 'resume'));
+  const checkpoint = path.join(installRoot, 'resume', 'saved.checkpoint');
+  fs.writeFileSync(checkpoint, 'keep this download');
   const args = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, '..', 'scripts', 'update.ps1'), '-NoOpen'];
   const result = execFileSync('powershell.exe', args, { env: { ...process.env, LOCALAPPDATA: root }, encoding: 'utf8', windowsHide: true });
   assert.match(result, /successfully/);
@@ -28,6 +31,10 @@ test('offline update preserves configuration and binaries and installs folder sc
   assert.ok(fs.existsSync(path.join(installRoot, 'extension', 'capture.js')));
   assert.ok(fs.existsSync(path.join(installRoot, 'extension', 'browser-transfer.js')));
   assert.ok(fs.existsSync(path.join(installRoot, 'host', 'browser-download.cjs')));
+  assert.equal(fs.readFileSync(checkpoint, 'utf8'), 'keep this download');
+  for (const module of ['resumable', 'resume-files', 'resume-store', 'range-transfer']) {
+    assert.ok(fs.existsSync(path.join(installRoot, 'host', module + '.cjs')));
+  }
   assert.ok(fs.existsSync(path.join(installRoot, 'extension', 'icons', 'logo.svg')));
   const source = path.join(__dirname, '..', 'extension');
   const stylesheet = fs.readFileSync(path.join(source, 'fonts', 'readex.css'), 'utf8');
