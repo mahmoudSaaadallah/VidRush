@@ -7,7 +7,7 @@ const os = require('node:os');
 const { execFileSync } = require('node:child_process');
 const { extensionId } = require('../scripts/install.cjs');
 
-test('offline code update preserves configuration and binaries and installs folder scripts', { skip: process.platform !== 'win32' }, t => {
+test('offline update preserves configuration and binaries and installs folder scripts and popup assets', { skip: process.platform !== 'win32' }, t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vidrush-update-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const installRoot = path.join(root, 'VidRush'); fs.mkdirSync(installRoot);
@@ -29,4 +29,11 @@ test('offline code update preserves configuration and binaries and installs fold
   assert.ok(fs.existsSync(path.join(installRoot, 'extension', 'browser-transfer.js')));
   assert.ok(fs.existsSync(path.join(installRoot, 'host', 'browser-download.cjs')));
   assert.ok(fs.existsSync(path.join(installRoot, 'extension', 'icons', 'logo.svg')));
+  const source = path.join(__dirname, '..', 'extension');
+  const stylesheet = fs.readFileSync(path.join(source, 'fonts', 'readex.css'), 'utf8');
+  const fonts = Array.from(stylesheet.matchAll(/url\("([^"]+\.woff2)"\)/g), match => 'fonts/' + match[1]);
+  assert.ok(fonts.length > 0);
+  for (const file of ['icons/media.svg', 'fonts/readex.css', 'fonts/OFL.txt', ...fonts]) {
+    assert.deepEqual(fs.readFileSync(path.join(installRoot, 'extension', file)), fs.readFileSync(path.join(source, file)), file);
+  }
 });

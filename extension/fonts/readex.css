@@ -1,0 +1,65 @@
+/* Readex Pro, SIL Open Font License 1.1 (see OFL.txt). */
+
+@font-face {
+  font-family: Readex;
+  font-style: normal;
+  font-weight: 400;
+  src: url("readex-latin-400.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122, U+2190-2199, U+2212, U+2248;
+}
+
+@font-face {
+  font-family: Readex;
+  font-style: normal;
+  font-weight: 400;
+  src: url("readex-arabic-400.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}
+
+@font-face {
+  font-family: Readex;
+  font-style: normal;
+  font-weight: 500;
+  src: url("readex-latin-500.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122, U+2190-2199, U+2212, U+2248;
+}
+
+@font-face {
+  font-family: Readex;
+  font-style: normal;
+  font-weight: 500;
+  src: url("readex-arabic-500.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}
+
+@font-face {
+  font-family: Readex;
+  font-style: normal;
+  font-weight: 600;
+  src: url("readex-latin-600.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122, U+2190-2199, U+2212, U+2248;
+}
+
+@font-face {
+  font-family: Readex;
+  font-style: normal;
+  font-weight: 600;
+  src: url("readex-arabic-600.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}
+
+@font-face {
+  font-family: Readex;
+  font-style: normal;
+  font-weight: 700;
+  src: url("readex-latin-700.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2122, U+2190-2199, U+2212, U+2248;
+}
+
+@font-face {
+  font-family: Readex;
+  font-style: normal;
+  font-weight: 700;
+  src: url("readex-arabic-700.woff2") format("woff2");
+  unicode-range: U+0600-06FF, U+0750-077F, U+08A0-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}
