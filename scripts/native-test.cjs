@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const http = require('node:http');
+const { once } = require('node:events');
 const { spawn, execFileSync } = require('node:child_process');
 const { encode, createDecoder } = require('../host/protocol.cjs');
 const assert = require('node:assert/strict');
@@ -59,8 +60,36 @@ async function main() {
     }
     let changeHlsAfterInspection = false;
     const payload = fs.readFileSync(video);
+    const ranges = [];
+    const etag = '"sample-v1"';
+    const resumableFiles = new Map([
+      ['resumable.mp4', payload],
+      ['resumable-video.mp4', fs.readFileSync(path.join(fixture, 'video-only.mp4'))],
+      ['resumable-audio.mp4', fs.readFileSync(path.join(fixture, 'audio-only.mp4'))],
+    ]);
+    let changed = false;
     server = http.createServer((req, res) => {
       const requestName = req.url.slice(1);
+      if (resumableFiles.has(requestName)) {
+        const payload = resumableFiles.get(requestName);
+        const headers = { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', ETag: changed ? '"sample-v2"' : etag };
+        const match = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range);
+        const validator = req.headers['if-range'];
+        ranges.push([req.headers.range, validator]);
+        // Serve ordinary inspection requests and emulate the full 200 response
+        // that If-Range permits when the representation changes.
+        if (!match || (validator && validator !== headers.ETag)) {
+          res.writeHead(200, { ...headers, 'Content-Length': payload.length });
+          return res.end(req.method === 'HEAD' ? undefined : payload);
+        }
+        const start = Number(match[1]);
+        const end = Math.min(Number(match[2] || payload.length - 1), payload.length - 1);
+        res.writeHead(206, { ...headers, 'Content-Length': end - start + 1,
+          'Content-Range': 'bytes ' + start + '-' + end + '/' + payload.length });
+        // Hold the first transfer open at a known point until pause or process exit.
+        if (validator && start === 0 && requestName !== 'resumable-video.mp4') return res.write(payload.subarray(0, 4096));
+        return res.end(payload.subarray(start, end + 1));
+      }
       const name = requestName === 'late-hls.m3u8' ? (changeHlsAfterInspection ? 'rendition' : 'clear-hls.m3u8') : requestName;
       if (!/^(sample\.mp4|(?:audio|video)-only\.mp4|manifest\.mpd|(?:init|chunk)-stream[\w.-]+\.m4s|rendition|clear-hls\.m3u8|with(?:out)?-audio\.ts)$/.test(name)) { res.writeHead(404); res.end(); return; }
       if (!name.endsWith('.mp4') && (req.headers.referer !== `http://127.0.0.1:${server.address().port}/lesson` || req.headers['user-agent'] !== 'VidRush test browser' || req.headers.origin !== 'https://player.test')) { res.writeHead(403); res.end('Video request context required'); return; }
@@ -75,22 +104,25 @@ async function main() {
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     const url = `http://127.0.0.1:${server.address().port}/sample.mp4`;
     const origin = `chrome-extension://${config.extensionId}/`;
-    child = spawn(config.nodePath, [path.join(fixture, 'host', 'index.cjs'), origin], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
-    let stderr = '';
-    child.stderr.on('data', data => { stderr += data.toString(); });
-    child.stdout.on('data', createDecoder(message => {
-      if (message.event) events.push(message);
-      else {
-        const request = pending.get(message.id);
-        if (!request) return;
-        clearTimeout(request.timer); pending.delete(message.id);
-        message.ok ? request.resolve(message.data) : request.reject(new Error(request.description + ': ' + message.error));
-      }
-    }));
-    child.on('exit', code => {
-      for (const request of pending.values()) { clearTimeout(request.timer); request.reject(new Error(`Host exited ${code}: ${stderr}`)); }
-      pending.clear();
-    });
+    const startHost = () => {
+      child = spawn(config.nodePath, [path.join(fixture, 'host', 'index.cjs'), origin], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+      let stderr = '';
+      child.stderr.on('data', data => { stderr += data.toString(); });
+      child.stdout.on('data', createDecoder(message => {
+        if (message.event) events.push(message);
+        else {
+          const request = pending.get(message.id);
+          if (!request) return;
+          clearTimeout(request.timer); pending.delete(message.id);
+          message.ok ? request.resolve(message.data) : request.reject(new Error(request.description + ': ' + message.error));
+        }
+      }));
+      child.on('exit', code => {
+        for (const request of pending.values()) { clearTimeout(request.timer); request.reject(new Error(`Host exited ${code}: ${stderr}`)); }
+        pending.clear();
+      });
+    };
+    startHost();
     let id = 0;
     const request = (action, data = {}) => new Promise((resolve, reject) => {
       const key = String(++id);
@@ -98,10 +130,10 @@ async function main() {
       pending.set(key, { resolve, reject, timer, description: action + (data.url ? ' ' + new URL(data.url).pathname : '') });
       child.stdin.write(encode({ id: key, action, ...data }));
     });
-    const finishedJob = async id => {
+    const waitForJob = async (id, accept = () => false) => {
       const deadline = Date.now() + 90000;
       while (Date.now() < deadline) {
-        const event = events.find(event => event.job?.id === id && ['completed', 'failed'].includes(event.job.status));
+        const event = events.find(event => event.job?.id === id && (accept(event.job) || ['completed', 'failed'].includes(event.job.status)));
         if (event) return event.job;
         await new Promise(resolve => setTimeout(resolve, 200));
       }
@@ -117,24 +149,89 @@ async function main() {
       await assert.rejects(request('inspect', { url: new URL(name, url).href }), /both a video track and an audio track/);
     }
     const job = await request('download', { token: media.token, choice: media.options[0].id });
-    const complete = await finishedJob(job.id);
+    const complete = await waitForJob(job.id);
     assert.equal(complete.status, 'completed', complete.error);
     const files = fs.readdirSync(config.downloadDir).filter(file => file.endsWith('.mp4'));
     assert.equal(files.length, 1);
     assert.deepEqual(fs.readFileSync(path.join(config.downloadDir, files[0])), payload);
     assert.ok(events.some(event => event.job?.percent > 0));
+    assert.equal(ping.capabilities.pauseResume, true);
+    const resumable = await request('inspect', { url: new URL('resumable.mp4', url).href });
+    const beginPartial = async () => {
+      const job = await request('download', { token: resumable.token, choice: resumable.options[0].id });
+      const partial = await waitForJob(job.id, value => value.canPause || value.error);
+      assert.equal(partial.canPause, true, partial.error);
+      assert.ok(partial.received > 0 && partial.received < payload.length);
+      return partial;
+    };
+    const paused = await request('pause', { jobId: (await beginPartial()).id });
+    assert.equal(paused.status, 'paused');
+    const interrupted = await beginPartial();
+    const closed = once(child, 'close');
+    child.kill('SIGKILL');
+    await closed;
+    ranges.length = 0;
+    events.length = 0;
+    startHost();
+    const restored = await request('status');
+    assert.equal(restored.length, 2);
+    assert.deepEqual(ranges, [], 'Restoring jobs must not contact their sources.');
+    for (const previous of [paused, interrupted]) {
+      const job = restored.find(value => value.id === previous.id);
+      assert.equal(job.status, 'paused');
+      assert.equal(job.received, previous.received);
+      assert.equal(job.downloadDir, selectedDirectory);
+      assert.equal(job.quality, previous.quality);
+      const expected = ['bytes=' + job.received + '-' + (payload.length - 1), etag];
+      if (previous === paused) {
+        changed = true;
+        await request('resume', { jobId: job.id });
+        const unsafe = await waitForJob(job.id, value => value.status === 'paused');
+        assert.equal(unsafe.errorCode, 'UNSAFE_RESUME');
+        assert.equal(unsafe.received, job.received);
+        assert.deepEqual(ranges.splice(0), [expected], 'An ignored range must not trigger a retry from zero.');
+        changed = false;
+      }
+      await request('resume', { jobId: job.id });
+      const done = await waitForJob(job.id);
+      assert.equal(done.status, 'completed', done.error);
+      assert.deepEqual(ranges.splice(0), [expected]);
+      assert.deepEqual(fs.readFileSync(path.join(selectedDirectory, done.filename)), payload);
+    }
+    console.log('Paused and interrupted jobs survived forced host termination, refused a changed file and resumed at their saved offsets byte-for-byte.');
+    const pair = await request('inspect', {
+      url: new URL('resumable-video.mp4', url).href,
+      audioUrl: new URL('resumable-audio.mp4', url).href,
+    });
+    const pairJob = await request('download', { token: pair.token, choice: pair.options[0].id });
+    const videoBytes = resumableFiles.get('resumable-video.mp4').length;
+    const audioBytes = resumableFiles.get('resumable-audio.mp4').length;
+    const partialAudio = await waitForJob(pairJob.id, value => value.received > videoBytes || value.error);
+    assert.equal(partialAudio.canPause, true, partialAudio.error);
+    const stopped = await request('pause', { jobId: pairJob.id });
+    assert.equal(stopped.status, 'paused');
+    ranges.length = 0;
+    await request('resume', { jobId: pairJob.id });
+    const joined = await waitForJob(pairJob.id, value => value.error);
+    assert.equal(joined.status, 'completed', joined.error);
+    assert.deepEqual(ranges, [['bytes=' + (stopped.received - videoBytes) + '-' + (audioBytes - 1), etag]]);
+    const saved = JSON.parse(execFileSync(path.join(config.ffmpegPath, 'ffprobe.exe'), [
+      '-v', 'quiet', '-show_streams', '-of', 'json', path.join(selectedDirectory, joined.filename),
+    ], { encoding: 'utf8', windowsHide: true }));
+    assert.deepEqual(saved.streams.map(stream => stream.codec_type), ['video', 'audio']);
+    console.log('Resumed only the unfinished audio track and verified the merged MP4 with FFprobe.');
     assert.equal(ping.capabilities.pageSources, true);
     const headers = { referer: new URL('lesson', url).href, userAgent: 'VidRush test browser', origin: 'https://player.test' };
     const hls = await request('inspect', { ...headers, url: new URL('clear-hls.m3u8', url).href });
     assert.equal(hls.options[0].height, 360);
     const hlsJob = await request('download', { token: hls.token, choice: hls.options[0].id });
-    const hlsDone = await finishedJob(hlsJob.id);
+    const hlsDone = await waitForJob(hlsJob.id);
     assert.equal(hlsDone.status, 'completed', hlsDone.error);
     await assert.rejects(request('inspect', { ...headers, url: new URL('rendition', url).href }), /both a video track and an audio track/);
     const late = await request('inspect', { ...headers, url: new URL('late-hls.m3u8', url).href });
     changeHlsAfterInspection = true;
     const lateJob = await request('download', { token: late.token, choice: late.options[0].id });
-    const lateFailure = await finishedJob(lateJob.id);
+    const lateFailure = await waitForJob(lateJob.id);
     assert.equal(lateFailure.status, 'failed');
     assert.match(lateFailure.error, /no readable audio track/);
     console.log('HLS with valid AAC completed. An extensionless playlist with unreadable AAC was rejected early, and a later source change produced a specific postprocessing error.');
@@ -145,7 +242,7 @@ async function main() {
     const lowQuality = dash.options.find(option => option.height === 180);
     assert.ok(lowQuality, 'The lower resolution must be selectable.');
     const mergedJob = await request('download', { token: dash.token, choice: lowQuality.id });
-    const merged = await finishedJob(mergedJob.id);
+    const merged = await waitForJob(mergedJob.id);
     assert.equal(merged.status, 'completed', merged.error);
     const mergedFile = path.join(config.downloadDir, merged.filename);
     const probe = JSON.parse(execFileSync(path.join(config.ffmpegPath, 'ffprobe.exe'), ['-v', 'quiet', '-show_streams', '-of', 'json', mergedFile], { encoding: 'utf8', windowsHide: true }));
