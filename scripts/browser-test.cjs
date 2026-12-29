@@ -70,12 +70,12 @@ async function main() {
       window.destination = { downloadDir: 'C:\\Videos', choosingFolder: false };
       window.folderOutcome = 'selected';
       window.currentTab = { id: 1, url: 'https://example.com/watch?v=test' };
-      window.bootstrapJobs = [];
+      window.bootstrapJobs = JSON.parse(localStorage.getItem('restored-jobs') || '[]');
       window.captureState = { enabled: false, active: false, count: 0 };
       window.publishPreparation = state => listeners.forEach(listener => listener({
         preparations: { newValue: { [window.currentTab.id]: state } },
       }, 'session'));
-      let selections = 0, jobNumber = 0, currentJob;
+      let selections = 0, jobNumber = 0, currentJob = window.bootstrapJobs[0];
       const updateJobs = () => listeners.forEach(listener => listener({ jobs: { newValue: [currentJob] } }, 'session'));
       window.completeJob = () => { currentJob = { ...currentJob, status: 'completed', percent: 100 }; updateJobs(); };
       window.progressJob = percent => { currentJob = { ...currentJob, percent }; updateJobs(); };
@@ -97,7 +97,7 @@ async function main() {
             if (message.action === 'stopCapture') { window.captureState.active = false; return { ok: true, data: window.captureState }; }
             if (window.testMode === 'missing') return { ok: false, error: 'تعذّر الاتصال بالبرنامج المساعد. شغّل Install.cmd ثم أعد المحاولة.' };
             if (message.action === 'bootstrap') return { ok: true, data: { companion: { version: 'test', ...window.destination,
-              capabilities: window.testMode === 'legacy' ? undefined : { audioTracks: true, folderPicker: true, openFolder: true } }, jobs: window.bootstrapJobs } };
+              capabilities: window.testMode === 'legacy' ? undefined : { audioTracks: true, folderPicker: true, openFolder: true, pauseResume: true } }, jobs: window.bootstrapJobs } };
             if (message.action === 'chooseFolder') {
               if (window.folderOutcome === 'error') return { ok: false, error: 'Folder is not writable.' };
               if (window.folderOutcome === 'cancel') return { ok: true, data: { ...window.destination, cancelled: true } };
@@ -129,6 +129,22 @@ async function main() {
             }
             if (message.action === 'download') {
               currentJob = { id: `job${++jobNumber}`, title: 'فيديو تجريبي', quality: '720p · MP4', downloadDir: window.destination.downloadDir, status: 'downloading', percent: 45, speed: 2 * 1024 ** 2 };
+              currentJob.canPause = jobNumber === 1;
+              updateJobs();
+              return { ok: true, data: currentJob };
+            }
+            if (message.action === 'pause') {
+              currentJob = { ...currentJob, status: 'paused', canPause: false, received: 22 * 1024 ** 2, total: 40 * 1024 ** 2 };
+              updateJobs();
+              return { ok: true, data: currentJob };
+            }
+            if (message.action === 'resume') {
+              currentJob = { ...currentJob, status: 'downloading', canPause: false, errorCode: undefined, error: undefined };
+              updateJobs();
+              if (window.holdResume) await new Promise(resolve => { window.releaseResume = resolve; });
+              currentJob = window.refuseResume
+                ? { ...currentJob, status: 'paused', errorCode: 'UNSAFE_RESUME', error: 'Cannot verify' }
+                : { ...currentJob, status: 'downloading', canPause: true, errorCode: undefined, error: undefined };
               updateJobs();
               return { ok: true, data: currentJob };
             }
@@ -319,6 +335,44 @@ async function main() {
     await page.screenshot({ path: path.join(artifacts, 'popup-downloading.png'), fullPage: true, animations: 'disabled' });
     await page.getByRole('switch').click();
     await page.screenshot({ path: path.join(artifacts, 'popup-downloads-dark.png'), animations: 'disabled' });
+    await page.getByRole('button', { name: 'إيقاف مؤقت' }).click();
+    assert.equal(await page.locator('.job-status').innerText(), 'متوقف مؤقتًا');
+    assert.equal(await page.locator('.job-percent').innerText(), '55%');
+    assert.equal(await page.locator('.job-speed').innerText(), '22.0 MB / 40.0 MB');
+    assert.equal(await page.locator('#downloads-count').innerText(), '1');
+    await page.screenshot({ path: path.join(artifacts, 'popup-paused.png'), animations: 'disabled' });
+    await page.getByRole('button', { name: 'Switch to English' }).click();
+    assert.equal(await page.locator('.job-status').innerText(), 'Paused');
+    await page.setViewportSize({ width: 320, height: 600 });
+    assert.ok(await page.locator('.job-transfer').evaluate(row => row.scrollWidth <= row.clientWidth));
+    await page.setViewportSize({ width: 400, height: 600 });
+    await page.getByRole('button', { name: 'Delete', exact: true }).click();
+    assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Keep download');
+    await page.keyboard.press('Escape');
+    await page.locator('#discard-dialog').waitFor({ state: 'hidden' });
+    assert.equal(await page.evaluate(() => window.actions.some(action => action.action === 'cancel')), false);
+    await page.evaluate(() => { window.refuseResume = window.holdResume = true; });
+    await page.getByRole('button', { name: 'Resume', exact: true }).click();
+    await page.waitForFunction(() => typeof window.releaseResume === 'function');
+    assert.equal(await page.locator('.job-status').innerText(), 'Checking the file and source…');
+    assert.ok(await page.locator('.pause-resume').isHidden());
+    assert.ok(await page.locator('.cancel').isDisabled());
+    await page.keyboard.press('Enter');
+    await page.evaluate(() => { window.releaseResume(); window.holdResume = false; });
+    await page.locator('.job-error').waitFor({ state: 'visible' });
+    assert.match(await page.locator('.job-error').innerText(), /stays paused/);
+    assert.deepEqual(await page.evaluate(() => window.actions.filter(action => ['pause', 'resume'].includes(action.action))),
+      [{ action: 'pause', jobId: 'job1' }, { action: 'resume', jobId: 'job1' }]);
+    assert.equal(await page.evaluate(() => window.actions.filter(action => action.action === 'download').length), 1);
+    await page.getByRole('button', { name: 'التبديل إلى العربية' }).click();
+    assert.match(await page.locator('.job-error').innerText(), /هيفضل متوقف/);
+    await page.evaluate(() => { window.refuseResume = false; });
+    await page.getByRole('button', { name: 'استكمال', exact: true }).click();
+    assert.equal(await page.locator('.job-status').innerText(), 'جارٍ التحميل');
+    assert.ok(await page.locator('.job-error').isHidden());
+    await page.locator('.cancel').click();
+    await page.locator('#discard-dialog button[value="keep"]').click();
+    assert.equal(await page.evaluate(() => window.actions.some(action => action.action === 'cancel')), false);
     await page.locator('#tab-video').click();
     await page.locator('#choose-folder').click();
     await page.waitForFunction(() => document.getElementById('destination-path').value.startsWith('E:'));
@@ -330,6 +384,7 @@ async function main() {
     assert.equal(await page.locator('.job-destination').innerText(), 'D:\\الفيديوهات المختارة');
     await page.locator('#tab-video').click();
     await page.locator('#download').click();
+    assert.ok(await page.locator('.pause-resume').isHidden(), 'Unsupported transfers must not expose Pause.');
     await page.locator('.cancel').click();
     assert.match(await page.locator('.job-status').innerText(), /تم الإلغاء/);
     await page.locator('#tab-video').click();
@@ -449,6 +504,22 @@ async function main() {
 
     await page.goto(base + '/popup.html');
     await page.locator('#video').waitFor({ state: 'visible' });
+    await page.evaluate(() => localStorage.setItem('restored-jobs', JSON.stringify([{
+      id: 'restored', title: 'Restored video', status: 'paused', percent: 73, errorCode: 'INTERRUPTED',
+    }])));
+    await page.reload();
+    await page.locator('#tab-downloads').click();
+    await page.locator('.job[data-status="paused"]').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('.job-percent').innerText(), '73%');
+    assert.ok(await page.locator('.job-error').isVisible());
+    assert.equal(await page.evaluate(() => window.actions.some(item => ['download', 'resume'].includes(item.action))), false);
+    await page.locator('.cancel').click();
+    await page.locator('#discard-job').click();
+    await page.locator('.job[data-status="cancelled"]').waitFor({ state: 'visible' });
+    assert.deepEqual(await page.evaluate(() => window.actions.find(item => item.action === 'cancel')),
+      { action: 'cancel', jobId: 'restored', discard: true });
+    await page.evaluate(() => localStorage.removeItem('restored-jobs'));
+    console.log('Paused progress, explicit resume, unsafe refusal, restoration and confirmed discard passed.');
     if (await page.locator('html').getAttribute('data-theme') !== 'dark') await page.getByRole('switch').click();
     await page.evaluate(() => localStorage.setItem('delay-theme', '1'));
     await page.reload();

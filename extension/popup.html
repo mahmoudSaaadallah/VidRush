@@ -19,6 +19,8 @@
     <symbol id="i-gear" viewBox="0 0 24 24"><path d="m10.2 2-.6 2.4-2.3 1.3L5 5 3 8.5l1.8 1.8v3.4L3 15.5 5 19l2.3-.7 2.3 1.3.6 2.4h3.6l.6-2.4 2.3-1.3 2.3.7 2-3.5-1.8-1.8v-3.4L21 8.5 19 5l-2.3.7-2.3-1.3-.6-2.4z"/><circle cx="12" cy="12" r="3.4"/></symbol>
     <symbol id="i-video" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="3.5"/><path d="m10 8.7 5.3 3.3-5.3 3.3Z" stroke-width="1.4" fill="currentColor"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 15.5V19q0 2 2 2h14q2 0 2-2v-3.5"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3.5"/></symbol>
+    <symbol id="i-resume" viewBox="0 0 24 24"><path d="m6 4 13 8-13 8Z" fill="currentColor"/></symbol>
     <symbol id="i-jobs" viewBox="0 0 24 24"><path d="M3 14h5l2 3h4l2-3h5M7 6H5l-2 8v5.5Q3 21 5 21h14q2 0 2-1.5V14l-2-8h-2M12 2v10M9 9l3 3 3-3"/></symbol>
     <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="i-folder" viewBox="0 0 24 24"><path d="M2 8V6q0-2 2-2h5l2.4 2.6H20q2 0 2 2V18q0 2-2 2H4q-2 0-2-2Z"/><path d="M2 9h19"/></symbol>
@@ -80,7 +82,7 @@
 
         <section id="helper-update" class="update-card" aria-labelledby="update-heading" hidden>
           <div class="card-heading"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><h2 id="update-heading" data-ui>تحديث بسيط مطلوب</h2></div>
-          <p data-ui>حدّث البرنامج المساعد لتفعيل أحدث الخصائص، ومنها اختيار المسار الصوتي.</p>
+          <p data-ui>حدّث البرنامج المساعد لتفعيل الإيقاف المؤقت والاستكمال.</p>
           <ol><li data-ui>شغّل Update.cmd من نسخة المشروع الجديدة.</li><li data-ui>ثم فعّل التحديث من الزر التالي.</li></ol>
           <button id="activate-update" class="primary warning-button" type="button" data-ui>تفعيل التحديث</button>
           <p class="small-note" data-ui>انتظر انتهاء التحميلات أولًا.</p>
@@ -141,7 +143,7 @@
           <button id="back-to-video" class="primary" data-ui>اختار فيديو</button>
         </div>
         <div id="jobs" aria-label="قائمة التحميلات" data-ui-attrs="aria-label"></div>
-        <p class="download-note"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><span data-ui>التحميل بيكمل بعد إغلاق نافذة الإضافة.</span></p>
+        <p class="download-note"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><span data-ui>التحميل بيكمل بعد إغلاق نافذة الإضافة. زر الإيقاف المؤقت بيظهر بس لو المصدر بيدعم الاستكمال الآمن.</span></p>
       </section>
     </main>
     <footer>
@@ -152,6 +154,16 @@
       <button id="about-button" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><span data-ui>عن الإضافة</span></button>
     </footer>
   </div>
+
+  <dialog id="discard-dialog" aria-labelledby="discard-title" aria-describedby="discard-name discard-note">
+    <h2 id="discard-title" data-ui>تحذف الجزء المحفوظ؟</h2>
+    <p id="discard-name" dir="auto"></p>
+    <p id="discard-note" data-ui>هتلغي التحميل ومش هتقدر تكمّله من مكان ما وقفت.</p>
+    <form method="dialog">
+      <button class="primary" value="keep" autofocus data-ui>الاحتفاظ بالتحميل</button>
+      <button id="discard-job" class="outline-button" value="discard" data-ui>حذف الجزء المحفوظ</button>
+    </form>
+  </dialog>
 
   <dialog id="picker-dialog" aria-labelledby="picker-title">
     <div class="section-heading">
@@ -222,10 +234,14 @@
       </div>
       <progress max="100" value="0" aria-label="تقدّم التحميل" data-ui-attrs="aria-label"></progress>
       <div class="job-transfer">
-        <span class="job-speed" dir="ltr"></span><span class="job-eta"></span>
-        <button class="cancel text-button" data-ui>إلغاء</button>
+        <span class="job-stats"><span class="job-speed" dir="ltr"></span><span class="job-eta"></span></span>
+        <div class="job-actions">
+          <button class="pause-resume text-button" hidden><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg><span></span></button>
+          <button class="cancel text-button" data-ui>إلغاء</button>
+        </div>
       </div>
-      <p class="job-error" dir="auto" hidden></p>
+      <p class="job-note small-note" hidden data-ui>بعد إعادة تشغيل Chrome أو الجهاز، افتح التحميلات واضغط استكمال.</p>
+      <p class="job-error" dir="auto" role="alert" hidden></p>
     </article>
   </template>
 </body>
