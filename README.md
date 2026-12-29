@@ -4,13 +4,15 @@
 
 VidRush consists of a Chrome extension and a local companion powered by [yt-dlp](https://github.com/yt-dlp/yt-dlp). The extension provides the controls; the companion analyzes the URL and downloads the file. [FFmpeg](https://github.com/yt-dlp/FFmpeg-Builds) combines video and audio when a website provides them separately.
 
-> **Important:** VidRush supports many websites through yt-dlp. It does **not** work on every website, and it does **not** bypass DRM. This first version downloads individual videos, not playlists or live streams. The extension interface is in Arabic; this guide is in English.
+> **Important:** VidRush supports many websites through yt-dlp. It does **not** work on every website, and it does **not** bypass DRM. It downloads individual videos. Playlists and live streams are unsupported.
 
 <img src="docs/popup.png" width="300" alt="VidRush's redesigned Arabic popup in dark mode"> <img src="docs/popup-light.png" width="300" alt="The same VidRush popup in light mode">
 
-The Rush V toolbar icon opens a compact interface with separate **Download video** and **Downloads** tabs. Both themes provide the same controls.
+Click the blue **V** in Chrome's toolbar. Use **Current video** to choose what to save and **Downloads** to follow progress. The globe at the top switches between Arabic and English. The sun and moon switch between light and dark mode.
 
-*Example interface with illustrative video details and file sizes.*
+*The screenshots show example video details and file sizes. The blue artwork is part of VidRush. Check the title and source to identify your video.*
+
+**Already using VidRush?** Get the updated project files and double-click **`Update.cmd`**. Wait for all active downloads to finish before clicking **Reload** on VidRush at `chrome://extensions`. See [Apply an update](#apply-an-update) for details.
 
 ## Quick start — no programming knowledge needed
 
@@ -84,29 +86,33 @@ The guide is saved at `%LOCALAPPDATA%\VidRush\setup-guide.html`; double-click it
 1. Open an **individual video page** on a site supported by yt-dlp. Avoid a site's home page, search results, or a playlist page.
 2. Start playback. VidRush prepares the available qualities in the background, even while its popup is closed.
 3. The toolbar shows **`…`** while preparing and a **number** when videos are ready. Click VidRush to see the prepared qualities. If preparation is still running, the popup follows that same operation.
-4. Check the video title in the **`تحميل فيديو`** (Download video) tab. If **`المسار الصوتي`** (Audio track) appears, choose the language you want. Then choose a quality under **`الجودة`** (Quality). Use **`كل الجودات`** (All qualities), when shown, to see the full list for that audio track.
-5. Under **`مكان الحفظ`** (Save location), check the displayed folder. To change it, click **`تغيير`** (Change), select your folder in Windows, then reopen VidRush if the popup closed. Your selection is saved automatically.
-6. Click **`تحميل الفيديو`** (Download video). The file is saved directly into the folder shown; no move is needed afterward.
-7. The **`التحميلات`** (Downloads) tab opens automatically and shows progress. You can switch between the two tabs or close the popup; keep Chrome open.
-8. When the status says **`اكتمل التحميل`** (Completed), click **`فتح المجلد`** (Open folder) on that download to open its actual saved location.
+4. In **Current video** (`الفيديو الحالي`), check the source and title in the blue panel. If the page has several videos, select the one you want.
+5. If the video offers several languages, click **Audio track** (`المسار الصوتي`) below the quality buttons. Choose a language from the panel that opens at the bottom.
+6. Click a resolution such as **720p**. For more options, click **All qualities** (`كل الجودات`) when available. The check mark shows your selection.
+7. Check the save location (`مكان الحفظ`) beside the folder icon. Click **Change** (`تغيير`) to choose a folder in Windows. Reopen VidRush if the popup closed. Your selection is saved automatically.
+8. Click **Download video** (`تحميل الفيديو`). VidRush saves the file directly to the folder shown.
+9. The **Downloads** (`التحميلات`) tab opens automatically. You can close the popup while the download runs. **Keep Chrome open.** If VidRush asks you to keep the video page open, leave that tab on the video too.
+10. Once the download finishes, click **Open folder** (`فتح المجلد`) on that download to find the file.
 
-The **`تحديث`** (Refresh) circular-arrow button reads the active tab's current URL each time you click it. VidRush normally detects navigation and player changes automatically. Use Refresh to force a new inspection if a private player change was missed or a source link expired. A delayed result from the previous page cannot replace the newer result. Use **`إلغاء`** (Cancel) beside an active download to stop it. Up to **two downloads** can run at once.
+VidRush normally detects when you switch pages or videos. If the title in the blue panel still shows the previous video or a link expires, click the circular **Refresh** (`تحديث`) button to scan the current page again. A delayed result from the previous page cannot replace the newer result.
+
+Up to **two downloads** can run at once. To stop one, open **Downloads** and click **Cancel** (`إلغاء`) beside it.
 
 ### Switch between dark and light mode
 
-Click the switch beside **`الوضع الداكن`** (Dark mode) near the top of the popup. On means dark; off means light. VidRush starts in dark mode and remembers your choice automatically, including after you close the popup or restart Chrome. No companion connection is needed to change the theme.
+Click the **sun** at the top of the popup for light mode or the **moon** for dark mode. VidRush starts in dark mode and remembers your choice after you close the popup or restart Chrome. You can change the theme even if the companion is disconnected.
 
 ### Switch between Arabic and English
 
-Click the globe next to the connection status to switch languages. **EN** switches to English and **ع** switches to Arabic. VidRush remembers your choice across popup openings and browser restarts. Switching languages keeps the current download selection and progress.
+Click the **globe** at the top of the popup to switch between Arabic and English. VidRush remembers your choice across popup openings and browser restarts. Switching the interface language keeps your video quality, audio track and download progress.
 
 ### About VidRush and contacting the developer
 
-Click **About** (or **`عن الإضافة`**) at the bottom of the popup. The page opens in its own browser tab and shows the author’s bio, email address, links to LinkedIn, Facebook, and GitHub, and your installed VidRush version. You can open it even if the companion app is disconnected.
+Click **About** (`عن الإضافة`) at the bottom of the popup. A panel slides up with the author's bio, email address and links to LinkedIn, Facebook and GitHub. Click the open-in-new-tab icon in that panel to see the full About page and your installed VidRush version. You can do this even if the companion app is disconnected.
 
 ### Choose the original audio or another language
 
-Some YouTube videos have an original recording and several dubbed audio tracks. VidRush lists the downloadable languages reported by yt-dlp under **`المسار الصوتي`** (Audio track), above the quality choices.
+Some YouTube videos have an original recording and several dubbed audio tracks. VidRush lists the downloadable languages reported by yt-dlp under **Audio track** (`المسار الصوتي`), below the quality choices.
 
 1. Open the video and wait for its prepared choices.
 2. Choose a language. **`الأصلي`** means **Original** and is selected automatically when the source identifies it. Original does not always mean English.
@@ -118,7 +124,7 @@ When the source does not identify an original track, VidRush says so and uses th
 
 If a site's format identifiers change between inspection and download, VidRush rejects a language mismatch instead of silently choosing another dub. Click **Refresh**, choose the track again, and retry.
 
-**Activate v0.5.0:** get the updated project files, run **`Update.cmd`**, wait for running downloads to finish, then open **`chrome://extensions`** and click **Reload** on VidRush. Confirm **v0.5.0** in the popup footer. Both the extension and companion need this update. Merging the PR alone does not activate the installed version. A message asking for a companion update means the running helper cannot yet provide the audio-track list.
+If VidRush asks for a companion update, [update both the extension and companion](#apply-an-update) to enable audio track selection.
 
 ### Where files are saved
 
@@ -128,7 +134,7 @@ By default, files go into **`VidRush` inside your Windows Downloads folder**, in
 C:\Users\<your-user>\Downloads\VidRush
 ```
 
-The extension shows the current destination under **Save location**. Each download also keeps its own destination. In the **Downloads** tab, the Open folder button above the list opens the current default folder; a completed download's Open folder button opens that video's folder. Downloads are written by the companion, so they do **not** appear in Chrome's built-in download manager.
+The popup shows the destination beside the folder icon. Each download also keeps its own destination. In **Downloads**, click **Open folder** above the list to open the current default folder. Click **Open folder** on a completed download to open that video's folder. The companion saves the files, so they do **not** appear in Chrome's built-in download manager.
 
 To change the destination:
 
@@ -146,10 +152,10 @@ File names include the source video ID and format IDs, so different qualities of
 ### Understanding quality choices and progress
 
 - Only qualities actually reported by the website are shown. VidRush does not upscale videos.
-- Up to three resolution buttons provide quick choices. **All qualities**, when shown, contains every available choice, including alternatives with the same resolution. The details below the buttons describe the selected choice's container, frame rate, and approximate size when available.
+- Up to three buttons show available resolutions. A number marked **≈** under a resolution is the estimated file size. Some sites do not provide enough information to estimate it.
+- **All qualities** opens a panel with every available choice for the selected audio track, including alternatives at the same resolution. The **Download video** button shows the selected file format and frame rate when available, such as **MP4** and **60 fps**.
 - Regular downloads use the audio and video from the same source. If an unprotected HLS or DASH stream supplies separate tracks, the companion combines them. The browser-file fallback needs a file that already contains both tracks.
 - **MP4** is offered when a suitable source combination is available. Other combinations may produce **MKV**. VidRush does not re-encode the video to force MP4.
-- An approximate size appears when the website provides enough information; otherwise no size is shown.
 - Separate video and audio tracks download in sequence. The percentage can restart for the second track, then the status changes to merging. Wait for **Completed**, rather than a track reaching 100%.
 - Cancelling may leave `.part` files or intermediate tracks. Files already on disk are not automatically deleted.
 
@@ -170,7 +176,7 @@ With comprehensive scanning enabled and website access allowed in Chrome, VidRus
 
 The number is **not** the number of network URLs or qualities. VidRush counts a result only after the companion returns nonempty quality choices and the page/player identity is still current. Unattributed requests in the same frame are grouped conservatively; the number is not a promise to identify every video on a large feed. A site can still expire a link after preparation. Protected or unsupported sources do not become ready merely because their requests were detected.
 
-Open the popup to use the ready results. If several videos are prepared, use **`الفيديو المكتشف`** (Detected video) to select one. Ready videos stay available while other players are being inspected. Preparing qualities does not start a download: choose the quality and click **Download video** yourself.
+Open the popup to use the ready results. If several videos are prepared, use the video selector in the blue panel to choose one. Ready videos stay available while other players are being inspected. A download starts only when you click **Download video**.
 
 The scheduler combines bursts of requests, prioritizes the active tab, and allows at most two native inspections at a time. Each automatic player inspection has a 35-second deadline and one bounded retry for the same failed candidate set. A new source or an explicit Refresh allows another attempt. Automatic preparation does not enable the MSE playback-buffer recorder; that heavier fallback remains in the manual scan path.
 
@@ -182,7 +188,7 @@ Page navigation, same-URL reloads, changed player sources and replaced/removed v
 
 The extension tracks up to **32 recent tabs** and prepares up to **eight source groups per pass**. The companion retains up to **32 media selections** and reports evictions so their badges stop claiming readiness. Source URLs and player fingerprints stay in bounded memory. Public titles, quality lists and status are shared through Chrome's in-memory session storage; they are not a permanent download history. When the worker/companion restarts, old ready badges are cleared and permitted open tabs are rediscovered. A restarted host's old tokens are never restored as usable selections.
 
-**Activate v0.4.1:** get this project version, double-click **`Update.cmd`**, wait for any running downloads to finish, then open **`chrome://extensions`** and click **Reload** on VidRush. Confirm **v0.4.1** in the popup footer. Update both the extension and companion: an older companion can still support manual scans but cannot provide this automatic preparation feature. Chrome may ask you to accept the added navigation permission. If website access is restricted, allow the sites you want VidRush to scan in the extension's Chrome settings.
+If manual scans work but automatic preparation is unavailable, [update both the extension and companion](#apply-an-update). Chrome may ask you to accept the navigation permission. If website access is restricted, allow the sites you want VidRush to scan in the extension's Chrome settings.
 
 ### Embedded players and signed-in lessons
 
@@ -192,7 +198,7 @@ If a video plays in Chrome but VidRush reports **Unsupported URL**, the page may
 2. Start the video and let it play for a few seconds. Keep the lesson page open.
 3. Wait for preparation, then open VidRush. Accessible player frames are discovered automatically. If the player still needs website access, **`تفعيل الفحص التلقائي`** (Enable automatic scanning) appears as a setup step.
 4. Click that button once and allow Chrome's optional access to HTTP/HTTPS websites. VidRush starts scanning immediately and reuses the grant on other websites and after reopening the popup. Previously granted access to individual player sites also continues to work automatically. If Chrome closes the popup during its permission prompt, reopen VidRush. [Chrome requires a user click for the initial permission request](https://developer.chrome.com/docs/extensions/reference/api/permissions#implement_optional_permissions); VidRush cannot silently approve it.
-5. Choose a quality and download. If **`الفيديو المكتشف`** (Detected video) appears, select the intended video source; a page can contain advertisements or several videos. The companion preserves the available referrer, user agent, and origin for the chosen source.
+5. Check the title and source before choosing a quality and downloading. If the blue panel offers several videos, select the lesson. A page can also contain advertisements. The companion preserves the available referrer, user agent, and origin for the chosen source.
 
 <img src="docs/popup-player.png" width="300" alt="VidRush offering one-time automatic scanning setup for an embedded lesson">
 
@@ -202,11 +208,13 @@ Website access remains managed by Chrome. Change site access from VidRush's exte
 
 ### Control automatic preparation
 
-1. Open VidRush and click **`الفحص الشامل`** (Comprehensive scan).
-2. If access is missing, enable scanning and accept Chrome's website-access prompt. Current installations request HTTP/HTTPS access at installation; you normally do not need a permission prompt for each player.
-3. Click **`تشغيل التجهيز التلقائي`** (Start automatic preparation) if it was paused. Start the video and close the popup; preparation continues in permitted tabs.
-4. **`إيقاف التجهيز التلقائي`** (Stop automatic preparation) pauses automatic discovery/preparation across tabs and remembers that choice after restarting Chrome. You can still request a manual scan using Refresh.
-5. Manage website access from VidRush's details at **`chrome://extensions`**. Chrome controls whether a required host permission can be removed; stopping preparation works regardless.
+1. Open VidRush and click the **gear** at the top of the popup to open **Deep scan** (`الفحص الشامل`).
+2. Turn on **Player detection** (`فحص المشغّل`) and accept Chrome's website access prompt if it appears.
+3. Turn on **Prepare qualities in the background** (`تجهيز الجودات في الخلفية`). Play the video and close the popup. VidRush will keep preparing qualities on sites you allow.
+4. Turn off background preparation to pause automatic discovery across tabs. VidRush remembers this choice after you restart Chrome. You can still use **Refresh** for a manual scan.
+5. Turning off **Player detection** also stops preparation and asks Chrome to remove site access. If Chrome keeps the permission, manage site access from VidRush's details at **`chrome://extensions`**.
+
+<img src="docs/popup-comprehensive.png" width="300" alt="Deep scan settings with player detection and background preparation enabled">
 
 The detector recognizes HLS, DASH and supported video files by URL or response Content-Type, including extensionless addresses. It excludes individual transport segments. Embedded frames are inspected where Chrome permits access. Some sites require starting playback before exposing a source; automatic preparation cannot discover a URL the site has not made available.
 
@@ -231,8 +239,6 @@ Quality names come from the player's labels when available. For example, a movie
 
 Reel feeds preload neighbouring videos and request small pieces of their files. VidRush uses the current Reel permalink with yt-dlp's existing Facebook extractor; it does not treat those pieces as independent ready videos. A login or extraction error is shown instead of falling back to an unrelated prefetched clip. Private or login-required Reels can still fail because VidRush does not export your browser login.
 
-For the **0.4.4** modern interface styling update, get the updated project files, run **Update.cmd**, finish active downloads, and click **Reload** for VidRush at `chrome://extensions`. Confirm **v0.4.4** in the popup. Merging the PR alone does not activate the installed update.
-
 ## Supported websites and limits
 
 Support comes from yt-dlp's [supported sites](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) and generic extractor. Website changes, authentication, regional restrictions, and anti-bot checks can still prevent a download.
@@ -252,7 +258,7 @@ Use VidRush for videos you own or have permission to download.
 
 ### Check which version is installed
 
-The bottom of the VidRush popup shows its installed extension version, for example **v0.6.2**, even if the companion is disconnected. Chrome also shows it on VidRush's card at `chrome://extensions`. The nearby version number belongs to the separate download engine.
+The bottom of the VidRush popup shows the installed extension version beside the connection status, even if the companion is disconnected. Chrome also shows it on VidRush's card at `chrome://extensions`. For the separate yt-dlp version, connect the companion, open the gear menu and expand **Support information**.
 
 Every delivered update receives a higher extension version. Fixes use a patch bump (for example, 0.2.0 → 0.2.1); new features use a minor bump (0.2.1 → 0.3.0). Pull request checks reject an unchanged or lower version and mismatched project version files.
 
@@ -308,10 +314,10 @@ If you customized `downloadDir` to point inside the companion installation folde
 | yt-dlp says `Failed to extract` or `decompression` before analysis starts | Free space on the drive containing Windows TEMP (usually C:) and retry. The standalone yt-dlp executable needs space for its temporary runtime files. |
 | Download fails with a site error | The original yt-dlp error appears in the download card. Update the companion. Authentication and anti-bot restrictions may still prevent downloading. |
 | Quality list is old or selection expired | Press the circular-arrow button to analyze the page again. |
-| Unsupported URL on a lesson that plays in Chrome | Start playback, reopen VidRush, and use **Scan video player** if offered. Allow access to the named player site and reopen the popup if it closed. See [Embedded players and signed-in lessons](#embedded-players-and-signed-in-lessons). |
-| New/unknown player, missing scan button, or no source detected | Open **Comprehensive scan** beside the theme controls, enable it, then restart playback and refresh. Choose the correct detected source if several videos are present. |
+| Unsupported URL on a lesson that plays in Chrome | Start playback, reopen VidRush, and enable automatic scanning if offered. Review Chrome's access prompt and reopen the popup if it closed. See [Embedded players and signed-in lessons](#embedded-players-and-signed-in-lessons). |
+| New/unknown player, missing scan button, or no source detected | Click the gear at the top of the popup, enable scanning, then restart playback and click **Refresh**. Choose the correct source if several videos are present. |
 | Browser-file download stops when leaving a page | Keep the original video page open until the download completes. Reopen, play, and refresh the video before retrying. |
-| Facebook Reel says `The browser returned an invalid video byte range` | Activate v0.4.2 or newer using `Update.cmd` and Chrome's Reload button, refresh Facebook, and open the Reel's own link. VidRush uses yt-dlp's Reel formats instead of the feed's partial-file requests. |
+| Facebook Reel says `The browser returned an invalid video byte range` | [Update VidRush](#apply-an-update), refresh Facebook, and open the Reel's own link. VidRush uses yt-dlp's Reel formats instead of the feed's partial-file requests. |
 | Player scan finds no source, or a stream returns 403 | Reload the lesson, start playback, and retry. Signed URLs can expire; some streams also need cookies or DRM and remain unsupported. Never paste account credentials into VidRush. |
 | MP4 has sound only or picture only | Update VidRush and scan the page again. VidRush needs a source that provides both tracks. If it detects DRM, use the service's official playback options. |
 | Postprocessing failed or the source has no readable audio track | Start playback, refresh VidRush, and select another detected source if available. Some HLS renditions cannot supply both tracks. The downloaded file may remain in your save folder, but it is marked failed. |
