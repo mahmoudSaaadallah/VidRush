@@ -59,7 +59,8 @@ async function run(chromium, extensionPath) {
       await popup.goto('chrome-extension://' + id + '/popup.html');
       await popup.locator('#video').waitFor({ state: 'visible' });
       assert.equal(await worker.evaluate(() => cacheTest.inspections), expected);
-      assert.equal(await popup.locator('#quality option').count(), 1);
+      assert.equal(await popup.locator('#quality-presets input').count(), 1);
+      assert.equal(await popup.locator('#quality-presets input:checked').inputValue(), '720');
       return popup;
     };
     let popup = await open(1); await popup.close();

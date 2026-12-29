@@ -97,7 +97,7 @@ async function run(chromium, extensionPath, realNative = false) {
       return popup;
     };
     let popup = await open();
-    assert.equal(await popup.locator('#quality option').count(), initial.media.options.length);
+    assert.equal(await popup.locator('#quality-presets input').count(), initial.media.options.length);
     await popup.close(); popup = await open(); await popup.close();
     assert.equal(inspectCount(), 1, 'Opening/reopening must not issue inspect.');
     await page.evaluate(async () => { document.querySelector('#ad').src = '/ad-changed'; await fetch('/variant.mp4'); });
@@ -109,9 +109,17 @@ async function run(chromium, extensionPath, realNative = false) {
     await page.evaluate(() => { const video = document.createElement('video'); video.src = '/third.mp4'; video.controls = true; document.body.append(video); });
     await waitFor(async () => await badge() === '2', 'two independent ready players');
     assert.equal(inspectCount(), 3);
-    popup = await open(); assert.equal(await popup.locator('#video-source option').count(), 2);
-    await popup.selectOption('#video-source', { index: 1 });
-    await popup.waitForFunction(() => document.querySelector('#video-source').disabled === false);
+    popup = await open();
+    await popup.locator('#video-source').click();
+    const sources = popup.locator('#picker-dialog .picker-option');
+    assert.equal(await sources.count(), 2);
+    const other = popup.locator('#picker-dialog .picker-option[aria-pressed=false]');
+    const nextSource = await other.evaluate(button => button.value);
+    await other.click();
+    await popup.waitForFunction(value => {
+      const source = document.querySelector('#video-source');
+      return !source.disabled && source.value === value;
+    }, nextSource);
     assert.equal(inspectCount(), 3); await popup.close();
     await page.evaluate(() => { document.querySelectorAll('video')[1].remove(); });
     await waitFor(async () => await badge() === '1', 'removed player invalidation');

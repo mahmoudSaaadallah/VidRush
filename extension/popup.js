@@ -4,6 +4,8 @@ const $ = id => document.getElementById(id);
 const { translate, bind: uiText } = vidrushLocale;
 let activeTab;
 let media;
+let selectedQuality;
+let startingDownload = false;
 let analyzing = false;
 let connected = false;
 let destination = { downloadDir: '', choosingFolder: false };
@@ -26,7 +28,8 @@ function applyTheme(theme) {
   const value = theme === 'light' ? 'light' : 'dark';
   document.documentElement.dataset.theme = value;
   $('theme-toggle').setAttribute('aria-checked', String(value === 'dark'));
-  $('theme-icon').setAttribute('href', value === 'dark' ? '#i-moon' : '#i-sun');
+  $('theme-icon').setAttribute('href', value === 'dark' ? '#i-sun' : '#i-moon');
+  uiText($('theme-toggle'), value === 'dark' ? 'الوضع الفاتح' : 'الوضع الداكن', undefined, 'title');
   try { localStorage.setItem('vidrush-theme', value); } catch { /* Optional first-paint cache. */ }
 }
 
@@ -58,11 +61,7 @@ function renderDestination(value) {
   $('choose-folder').disabled = !connected || !folderFeatures || destination.choosingFolder;
   uiText($('choose-folder'), destination.choosingFolder ? 'مفتوح…' : 'تغيير');
   $('destination').setAttribute('aria-busy', String(destination.choosingFolder));
-  $('download').disabled = !connected || !media || destination.choosingFolder;
-  if (!media) {
-    const downloadSpan = $('download')?.querySelector('span');
-    if (downloadSpan) uiText(downloadSpan, 'تحميل الفيديو');
-  }
+  $('download').disabled = !connected || !media || !selectedQuality || destination.choosingFolder || startingDownload || $('video-source').disabled;
 }
 
 async function call(action, data = {}) {
@@ -77,7 +76,8 @@ async function call(action, data = {}) {
 
 function notice(value, type = '') {
   uiText($('notice'), value);
-  $('notice').className = 'notice ' + type;
+  $('scanning').hidden = type !== 'scanning';
+  $('notice').className = type === 'scanning' ? 'sr-only' : 'notice ' + type;
   $('notice').hidden = !value;
 }
 
@@ -93,122 +93,219 @@ function qualityTitle(choice) {
 
 function saveAudioSelection() {
   if (!media?.audioTracks?.length) return;
-  const selection = { audioTrackId: $('audio-track').value, choiceId: $('quality').value };
+  const selection = { audioTrackId: $('audio-track').value, choiceId: selectedQuality.id };
   delete audioSelections[media.token];
   audioSelections[media.token] = selection;
   audioSelections = Object.fromEntries(Object.entries(audioSelections).slice(-32));
   void chrome.storage.session.set({ audioSelections }).catch(() => {});
 }
 
-function audioTrackLabel(track) {
-  let name = track.language || translate('لغة غير محددة');
+function audioTrackName(track) {
+  let name = translate('لغة غير محددة');
   if (track.language) {
-    try { name = new Intl.DisplayNames([document.documentElement.lang], { type: 'language' }).of(track.language.replace(/-desc$/i, '').replaceAll('_', '-')) || track.label; }
-    catch { name = track.label; }
+    try {
+      const language = track.language.replace(/-desc$/i, '').replaceAll('_', '-');
+      name = new Intl.DisplayNames([document.documentElement.lang], { type: 'language' }).of(language);
+    } catch { name = track.label || track.language; }
   }
-  const details = [track.isDescriptive && translate('وصف صوتي'), track.isOriginal ? translate('الأصلي') : track.isDefault && translate('الافتراضي من المصدر')];
-  return [name, ...details.filter(Boolean)].join(' · ');
+  const description = track.isDescriptive && translate('وصف صوتي');
+  const sourceDefault = !track.isOriginal && track.isDefault && translate('الافتراضي من المصدر');
+  return [name, description, sourceDefault].filter(Boolean).join(' · ');
 }
 
 function renderAudioTracks(preferredId) {
   const tracks = media.audioTracks || [];
-  $('audio-track').replaceChildren();
-  for (const track of tracks) {
-    const option = document.createElement('option');
-    option.value = track.id; option.textContent = audioTrackLabel(track);
-    $('audio-track').append(option);
-  }
-  const selectedId = tracks.some(track => track.id === preferredId) ? preferredId : media.defaultAudioTrackId;
-  $('audio-track').value = selectedId || tracks[0]?.id || '';
-  $('audio-picker').hidden = media.browser || !tracks.length || (tracks.length === 1 && !tracks[0].language);
-  $('audio-track').disabled = tracks.length < 2;
-  uiText($('audio-hint'), tracks.some(track => track.isOriginal)
+  const track = tracks.find(item => item.id === preferredId)
+    || tracks.find(item => item.id === media.defaultAudioTrackId) || tracks[0];
+  const button = $('audio-track');
+  button.value = track?.id || '';
+  button.disabled = tracks.length < 2;
+  $('audio-picker').hidden = media.browser || !track || (tracks.length === 1 && !track.language);
+  $('audio-note').hidden = !$('audio-picker').hidden || media.browser;
+  text($('audio-language'), track ? audioTrackName(track) : '');
+  button.querySelector('.original').hidden = !track?.isOriginal;
+  uiText($('audio-hint'), tracks.some(item => item.isOriginal)
     ? 'اختار لغة الصوت للملف اللي هيتحمّل.' : 'المصدر لم يحدّد التراك الأصلي. اختار اللغة المناسبة.');
+  button.title = [$('audio-language').textContent, $('audio-hint').textContent].join(' · ');
 }
 
-function updateQuality() {
-  const selected = media?.options.find(option => option.id === $('quality').value);
-  if (!selected) return;
-  for (const input of $('quality-presets').querySelectorAll('input')) input.checked = input.value === selected.id;
-  const container = selected.container?.toUpperCase() || selected.label.match(/\b(MP4|MKV|WEBM)\b/i)?.[0] || '';
-  const fps = selected.fps || Number(selected.label.match(/(\d+) fps/)?.[1]);
-  const details = [container, fps ? fps + ' fps' : '', selected.bytes ? '≈ ' + bytes(selected.bytes) : ''].filter(Boolean);
-  text($('quality-details'), details.join(' · ') || selected.label);
-  const title = qualityTitle(selected);
-  const track = media.audioTracks?.find(track => track.id === selected.audioTrackId);
-  uiText($('audio-note'), track?.language ? audioTrackLabel(track) : media.browser ? 'الملف حسب المصدر' : 'الصوت مضمّن');
-  const downloadSpan = $('download')?.querySelector('span');
-  if (downloadSpan) uiText(downloadSpan, title ? 'تحميل الفيديو ({quality})' : 'تحميل الفيديو', { quality: title });
+function qualityFormat(choice) {
+  const container = choice.container?.toUpperCase() || choice.label.match(/\b(MP4|MKV|WEBM)\b/i)?.[0];
+  const fps = choice.fps || Number(choice.label.match(/(\d+) fps/)?.[1]);
+  return [container, fps ? fps + ' fps' : ''].filter(Boolean).join(' · ');
+}
+
+function estimatedSize(choice) {
+  return choice.bytes ? '≈ ' + bytes(choice.bytes).replace('.0 ', ' ') : '';
+}
+
+function currentChoices() {
+  return media.audioTracks?.length
+    ? media.options.filter(choice => choice.audioTrackId === $('audio-track').value)
+    : media.options;
+}
+
+function selectQuality(choice) {
+  selectedQuality = choice;
+  text($('quality-details'), qualityFormat(choice));
+  uiText($('download'), 'تحميل الفيديو ({quality})', { quality: qualityTitle(choice) }, 'aria-label');
 }
 
 function renderQualities(preferred) {
-  const choices = media.audioTracks?.length ? media.options.filter(choice => choice.audioTrackId === $('audio-track').value) : media.options;
-  $('quality').replaceChildren();
-  $('quality-presets').replaceChildren();
-  const presets = [];
-  const resolutions = new Set();
-  for (const choice of choices) {
-    const option = document.createElement('option');
-    option.value = choice.id;
-    option.textContent = choice.label + (choice.bytes ? ' · ≈ ' + bytes(choice.bytes) : '');
-    $('quality').append(option);
-    const title = qualityTitle(choice);
-    if (presets.length < 3 && !resolutions.has(title)) {
-      resolutions.add(title);
-      presets.push(choice);
-    }
-  }
-  for (const choice of presets) {
-    const label = document.createElement('label');
-    label.className = 'quality-option';
-    label.title = choice.label;
-    const input = document.createElement('input');
-    input.type = 'radio'; input.name = 'quality-preset'; input.value = choice.id;
-    input.setAttribute('aria-label', choice.label);
-    const caption = document.createElement('span');
-    caption.textContent = qualityTitle(choice);
-    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    icon.setAttribute('class', 'icon'); icon.setAttribute('aria-hidden', 'true');
-    const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
-    use.setAttribute('href', '#i-check'); icon.append(use);
-    label.append(input, caption, icon);
-    input.addEventListener('change', () => { $('quality').value = choice.id; updateQuality(); saveAudioSelection(); });
-    $('quality-presets').append(label);
-  }
-  $('quality-presets').style.setProperty('--quality-count', Math.max(1, presets.length));
-  $('quality-more').hidden = choices.length === presets.length;
-  $('quality-more').open = false;
-  $('quality').value = (choices.find(choice => choice.id === preferred?.id)
+  const choices = currentChoices();
+  const selected = choices.find(choice => choice.id === preferred?.id)
     || choices.find(choice => choice.height === preferred?.height && choice.fps === preferred?.fps && choice.container === preferred?.container)
-    || choices[0])?.id || '';
-  updateQuality();
+    || choices.find(choice => choice.height === preferred?.height)
+    || choices[0];
+  if (!selected) throw new Error(translate('لم تظهر جودات قابلة للتحميل بعد.'));
+
+  // Pin an explicit format or lower resolution to its own visible tile.
+  const presets = new Map();
+  for (const choice of choices) {
+    const title = qualityTitle(choice);
+    if (!presets.has(title)) presets.set(title, choice);
+    if (presets.size === 3) break;
+  }
+  const selectedTitle = qualityTitle(selected);
+  if (!presets.has(selectedTitle)) presets.delete([...presets.keys()].at(-1));
+  presets.set(selectedTitle, selected);
+
+  const container = $('quality-presets');
+  container.replaceChildren();
+  for (const [title, choice] of presets) {
+    const label = $('quality-template').content.firstElementChild.cloneNode(true);
+    const input = label.querySelector('input');
+    label.title = choice.label;
+    input.value = choice.id;
+    input.checked = selected === choice;
+    input.setAttribute('aria-label', [choice.label, estimatedSize(choice)].filter(Boolean).join(' · '));
+    text(label.querySelector('strong'), title);
+    text(label.querySelector('small'), estimatedSize(choice) || qualityFormat(choice));
+    input.addEventListener('change', () => { selectQuality(choice); saveAudioSelection(); });
+    container.append(label);
+  }
+  $('quality-more').hidden = choices.length <= presets.size;
+  selectQuality(selected);
+}
+
+function sourceLabel(source) {
+  const [kind, ...details] = source.label.split(' · ');
+  return Number.isInteger(source.index) || source.label === 'فيديو جاهز'
+    ? [translate(kind), ...details].join(' · ') : source.label;
 }
 
 function showMedia(result) {
-  const previousChoice = media?.token === result.token ? $('quality').value : null;
-  const previousTrack = media?.token === result.token ? $('audio-track').value : null;
+  const sameVideo = media?.token === result.token;
+  const saved = audioSelections[result.token];
+  const previousChoice = sameVideo ? selectedQuality : result.options.find(choice => choice.id === saved?.choiceId);
+  const previousTrack = sameVideo ? $('audio-track').value : saved?.audioTrackId;
+  if (!sameVideo) $('picker-dialog').close();
   media = result;
-  const saved = audioSelections[media.token];
   $('browser-note').hidden = !media.browser;
-  uiText($('audio-note'), media.browser ? 'الملف حسب المصدر' : 'الصوت مضمّن');
-  text($('title'), media.title); $('title').title = media.title;
-  text($('extractor'), media.site);
+  text($('title'), media.title);
+  $('title').title = media.title;
+  const youtube = /^youtube$/i.test(media.site);
+  const site = !media.site || /^(generic|website|browser video)$/i.test(media.site) ? $('site').textContent : media.site;
+  $('youtube').toggleAttribute('hidden', !youtube);
+  text($('extractor'), youtube ? 'YouTube' : site);
+  $('extractor').title = $('site').textContent;
   text($('duration'), media.duration ? Math.floor(media.duration / 60) + ':' + String(Math.floor(media.duration % 60)).padStart(2, '0') : '');
-  $('video-source').replaceChildren();
-  for (const source of media.detectedSources || []) {
-    const option = document.createElement('option');
-    option.value = source.index;
-    const [kind, ...details] = source.label.split(' · ');
-    option.textContent = Number.isInteger(source.index) || source.label === 'فيديو جاهز'
-      ? [translate(kind), ...details].join(' · ') : source.label;
-    $('video-source').append(option);
-  }
-  $('video-source').value = String(media.sourceIndex ?? 0);
-  $('source-picker').hidden = (media.detectedSources?.length || 0) < 2;
-  renderAudioTracks(previousTrack || saved?.audioTrackId);
-  renderQualities(media.options.find(choice => choice.id === (previousChoice || saved?.choiceId)));
-  $('video').hidden = false; showPlaceholder(false);
+
+  const sources = media.detectedSources || [];
+  const index = Math.max(0, sources.findIndex(source => source.index === media.sourceIndex));
+  $('source-picker').hidden = sources.length < 2;
+  $('video-source').value = String(sources[index]?.index ?? 0);
+  text($('video-source').querySelector('bdi'), `${index + 1} / ${sources.length}`);
+  $('video-source').title = sources[index] ? sourceLabel(sources[index]) : '';
+  renderAudioTracks(previousTrack);
+  renderQualities(previousChoice);
+  $('video').hidden = false;
+  showPlaceholder(false);
+  if ($('picker-dialog').open) renderPicker();
 }
+
+function clearMedia() {
+  $('picker-dialog').close();
+  media = null;
+  selectedQuality = null;
+  $('video').hidden = true;
+  renderDestination(destination);
+}
+
+// The three lists share a modal, with native focus containment and Escape.
+function renderPicker() {
+  const kind = $('picker-dialog').dataset.kind;
+  const audio = kind === 'audio';
+  const source = kind === 'source';
+  const selected = audio ? $('audio-track').value : source ? $('video-source').value : selectedQuality.id;
+  const items = audio ? media.audioTracks : source ? media.detectedSources : currentChoices();
+  if (!items || items.length < 2 || (kind === 'quality' && $('quality-more').hidden)) {
+    $('picker-dialog').close();
+    return;
+  }
+  const list = $('picker-options');
+  text($('picker-title'), translate(audio ? 'المسار الصوتي' : source ? 'اختيار الفيديو المكتشف' : 'كل الجودات'));
+  $('picker-note').hidden = !audio || items.some(track => track.isOriginal);
+  text($('picker-note'), $('audio-hint').textContent);
+  const focused = list.contains(document.activeElement) ? document.activeElement.value : null;
+  list.replaceChildren();
+  for (const item of items) {
+    const button = $('picker-template').content.firstElementChild.cloneNode(true);
+    button.value = source ? String(item.index) : item.id;
+    button.setAttribute('aria-pressed', String(selected === button.value));
+    const label = audio ? audioTrackName(item) : source ? sourceLabel(item) : item.label;
+    text(button.querySelector('bdi'), label);
+    const original = button.querySelector('.original');
+    original.hidden = !audio || !item.isOriginal;
+    if (!original.hidden) text(original, translate('الأصلي'));
+    if (kind === 'quality') text(button.querySelector('small'), estimatedSize(item));
+    list.append(button);
+  }
+  if (focused) ([...list.children].find(button => button.value === focused) || list.firstElementChild).focus();
+  return true;
+}
+
+function openPicker(kind) {
+  const dialog = $('picker-dialog');
+  dialog.dataset.kind = kind;
+  if (!renderPicker()) return;
+  dialog.showModal();
+  dialog.querySelector('[aria-pressed="true"]')?.focus();
+}
+
+$('quality-more').addEventListener('click', () => openPicker('quality'));
+$('audio-track').addEventListener('click', () => openPicker('audio'));
+$('video-source').addEventListener('click', () => openPicker('source'));
+$('picker-options').addEventListener('keydown', event => {
+  const list = event.currentTarget;
+  const adjacent = {
+    ArrowDown: event.target.nextElementSibling || list.firstElementChild,
+    ArrowUp: event.target.previousElementSibling || list.lastElementChild,
+    Home: list.firstElementChild,
+    End: list.lastElementChild,
+  };
+  if (!Object.hasOwn(adjacent, event.key)) return;
+  event.preventDefault();
+  adjacent[event.key].focus();
+});
+$('picker-options').addEventListener('click', event => {
+  const option = event.target.closest('.picker-option');
+  if (!option) return;
+  const kind = $('picker-dialog').dataset.kind;
+  $('picker-dialog').close();
+  if (option.getAttribute('aria-pressed') === 'true') return;
+  if (kind === 'source') {
+    void selectSource(option.value);
+    return;
+  }
+  if (kind === 'audio') {
+    renderAudioTracks(option.value);
+    renderQualities(selectedQuality);
+  } else {
+    renderQualities(currentChoices().find(choice => choice.id === option.value));
+  }
+  saveAudioSelection();
+});
 
 function showPreparation(state) {
   if (!state?.status) return;
@@ -216,9 +313,9 @@ function showPreparation(state) {
     showMedia(state.media); notice(''); renderDestination(destination);
     return;
   }
-  media = null; $('video').hidden = true; renderDestination(destination);
+  clearMedia();
   if (state.status === 'queued' || state.status === 'analyzing') {
-    showPlaceholder(false); notice('جارٍ تجهيز الجودات في الخلفية…');
+    showPlaceholder(false); notice('جارٍ تجهيز الجودات في الخلفية…', 'scanning');
   } else {
     showPlaceholder(true);
     uiText($('placeholder-message'), 'شغّل الفيديو داخل الصفحة لاكتشافه تلقائيًا.');
@@ -232,7 +329,8 @@ async function refreshCaptureState() {
   $('start-discovery').hidden = !status.enabled || status.active;
   $('stop-discovery').hidden = !status.active;
   $('disable-discovery').hidden = !status.enabled;
-  uiText($('capture-status'), status.active ? 'التجهيز التلقائي شغال · الفيديوهات الجاهزة: {count}' : status.enabled ? 'التجهيز التلقائي متوقف. اضغط تشغيل لاستئنافه.' : 'الفحص الشامل غير مفعّل.', { count: status.count });
+  $('disable-hint').hidden = !status.enabled;
+  uiText($('capture-status'), status.active ? 'التجهيز التلقائي شغال · الفيديوهات الجاهزة: {count}' : status.enabled ? 'التجهيز التلقائي متوقف.' : 'الفحص الشامل غير مفعّل.', { count: status.count });
 }
 
 function createJob(job) {
@@ -259,9 +357,10 @@ function createJob(job) {
 function renderJobs(values) {
   const jobs = Array.isArray(values) ? values : [];
   $('empty').hidden = jobs.length > 0;
-  text($('downloads-count'), jobs.length);
-  $('downloads-count').hidden = jobs.length === 0;
-  uiText($('tab-downloads'), jobs.length ? 'التحميلات، {count}' : 'التحميلات', { count: jobs.length }, 'aria-label');
+  const count = jobs.filter(job => ['downloading', 'processing'].includes(job.status)).length;
+  text($('downloads-count'), count);
+  $('downloads-count').hidden = count === 0;
+  uiText($('tab-downloads'), count ? 'التحميلات، {count}' : 'التحميلات', { count }, 'aria-label');
   const retained = new Set(jobs.map(job => job.id));
   for (const [id, node] of jobElements) {
     if (!retained.has(id)) { node.remove(); jobElements.delete(id); }
@@ -281,7 +380,6 @@ function renderJobs(values) {
     const progress = article.querySelector('progress');
     progress.hidden = !active;
     progress.value = job.percent || 0;
-    article.querySelector('.job-icon use').setAttribute('href', job.status === 'completed' ? '#i-check' : '#i-film');
     article.querySelector('.job-transfer').hidden = !active;
     text(article.querySelector('.job-speed'), job.status === 'downloading' && job.speed ? bytes(job.speed) + '/s' : '');
     const hasEta = job.status === 'downloading' && Number.isFinite(job.eta);
@@ -321,12 +419,13 @@ async function analyze(refresh = false, scanPlayer = false) {
   if (analyzing && tab?.id === activeTab?.id && tab?.url === activeTab?.url) return;
   const sequence = ++analysisSequence;
   activeTab = tab;
+  $('video-source').disabled = false;
   renderSite();
   let prepared;
   if (!refresh) prepared = await call('preparation', { tabId: tab?.id, url: tab?.url }).catch(() => null);
   if (sequence !== analysisSequence) return;
   if (prepared?.media) showPreparation(prepared);
-  else media = null;
+  else clearMedia();
   playerOrigins = [];
   uiText($('placeholder-message'), 'افتح صفحة فيديو لعرض الجودات المتاحة.');
   $('scan-player').hidden = true;
@@ -344,7 +443,7 @@ async function analyze(refresh = false, scanPlayer = false) {
   analyzing = true;
   $('refresh').disabled = !connected;
   $('refresh').setAttribute('aria-busy', 'true');
-  if (!media) notice('جارٍ تجهيز الجودات في الخلفية…');
+  if (!media) notice('جارٍ تجهيز الجودات في الخلفية…', 'scanning');
   try {
     const selection = { tabId: activeTab.id, url: activeTab.url };
     let result;
@@ -382,9 +481,13 @@ async function analyze(refresh = false, scanPlayer = false) {
 }
 
 async function initialize() {
+  const sequence = ++analysisSequence;
   $('reconnect').disabled = true;
   notice('جارٍ الاتصال بالبرنامج المساعد…');
-  void call('preparation', { tabId: activeTab?.id, url: activeTab?.url }).then(showPreparation).catch(() => {});
+  // Display a cached card during startup, but never replace a later scan or selection.
+  void call('preparation', { tabId: activeTab?.id, url: activeTab?.url }).then(state => {
+    if (sequence === analysisSequence) showPreparation(state);
+  }).catch(() => {});
   try {
     const { companion, jobs } = await call('bootstrap');
     connected = true;
@@ -396,7 +499,7 @@ async function initialize() {
     $('folder').disabled = !folderFeatures;
     $('refresh').disabled = false;
     $('setup').hidden = true;
-    text($('version'), companion.version ? 'v' + companion.version : '');
+    text($('version'), companion.version ? 'yt-dlp v' + companion.version : '');
     renderDestination({ downloadDir: companion.downloadDir, choosingFolder: !!companion.choosingFolder });
     renderJobs(jobs);
     await analyze();
@@ -405,8 +508,7 @@ async function initialize() {
     folderFeatures = false;
     analysisSequence++;
     analyzing = false;
-    media = null;
-    $('video').hidden = true;
+    clearMedia();
     $('helper-update').hidden = true;
     showPlaceholder(false);
     uiText($('connection-label'), 'غير متصل');
@@ -424,9 +526,7 @@ $('extension-id').value = chrome.runtime.id;
 text($('extension-version'), 'v' + chrome.runtime.getManifest().version);
 vidrushLocale.onChange(() => {
   if (!media || $('video').hidden) return;
-  const expanded = $('quality-more').open;
   showMedia(media);
-  $('quality-more').open = expanded;
 });
 $('theme-toggle').addEventListener('click', () => {
   themeRevision++;
@@ -445,12 +545,6 @@ for (const name of ['video', 'downloads']) {
   });
 }
 $('back-to-video').addEventListener('click', () => setTab('video', true));
-$('quality').addEventListener('change', () => { updateQuality(); saveAudioSelection(); });
-$('audio-track').addEventListener('change', () => {
-  const previous = media?.options.find(choice => choice.id === $('quality').value);
-  renderQualities(previous);
-  saveAudioSelection();
-});
 $('activate-update').addEventListener('click', async () => {
   $('activate-update').disabled = true;
   try {
@@ -461,22 +555,65 @@ $('activate-update').addEventListener('click', async () => {
 });
 $('reconnect').addEventListener('click', () => void initialize());
 $('refresh').addEventListener('click', () => void analyze(true));
-$('video-source').addEventListener('change', async () => {
-  const value = $('video-source').value;
+async function selectSource(value) {
   const sourceIndex = value.startsWith('ready:') ? value : Number(value);
-  media = null; renderDestination(destination); $('video-source').disabled = true;
+  const sequence = ++analysisSequence;
+  analyzing = false;
+  $('video-source').disabled = true;
+  $('refresh').setAttribute('aria-busy', 'false');
+  renderDestination(destination);
   try {
     const result = await call('selectSource', { tabId: activeTab.id, url: activeTab.url, sourceIndex });
-    showMedia(result); notice('');
-  } catch (error) { notice(error.message, 'error'); }
-  finally { $('video-source').disabled = false; renderDestination(destination); }
+    if (sequence !== analysisSequence) return;
+    showMedia(result);
+    notice('');
+  } catch (error) {
+    if (sequence === analysisSequence) notice(error.message, 'error');
+  } finally {
+    if (sequence === analysisSequence) {
+      $('video-source').disabled = false;
+      renderDestination(destination);
+    }
+  }
+}
+
+for (const dialog of document.querySelectorAll('dialog')) {
+  for (const button of dialog.querySelectorAll('.close')) button.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', event => {
+    if (event.target !== dialog) return;
+    const bounds = dialog.getBoundingClientRect();
+    if (event.clientY < bounds.top || event.clientX < bounds.left || event.clientX > bounds.right) dialog.close();
+  });
+}
+
+$('about-button').addEventListener('click', async () => {
+  const dialog = $('about-dialog');
+  dialog.showModal();
+  if (dialog.querySelector('.about-card')) return;
+  // Reuse only the packaged biography and links, without a second copy or a native call.
+  try {
+    const response = await fetch('about.html');
+    if (!response.ok) throw new Error('Missing About page');
+    const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+    const card = document.importNode(page.querySelector('.about-card'), true);
+    for (const link of card.querySelectorAll('a[data-short-label]')) {
+      const name = document.createElement('bdi');
+      name.textContent = link.dataset.shortLabel;
+      link.firstElementChild.replaceWith(name);
+    }
+    vidrushLocale.register(card);
+    if (!dialog.querySelector('.about-card')) dialog.append(card);
+  } catch {
+    dialog.close();
+    window.open('about.html', '_blank', 'noopener');
+  }
 });
+
 $('discovery-settings').addEventListener('click', () => {
   $('discovery-dialog').showModal();
   void refreshCaptureState().catch(error => uiText($('capture-status'), error.message));
   capturePoll = setInterval(() => { void refreshCaptureState().catch(() => {}); }, 2000);
 });
-$('close-discovery').addEventListener('click', () => $('discovery-dialog').close());
 $('discovery-dialog').addEventListener('close', () => { clearInterval(capturePoll); $('discovery-settings').focus(); });
 async function startCapture() {
   [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -535,14 +672,16 @@ $('choose-folder').addEventListener('click', async () => {
   } catch (error) { renderDestination({ choosingFolder: false }); notice(error.message, 'error'); }
 });
 $('download').addEventListener('click', async () => {
-  if (!media) return;
+  if (!media || !selectedQuality || startingDownload) return;
+  startingDownload = true;
   $('download').disabled = true;
   try {
-    await call('download', { token: media.token, choice: $('quality').value });
+    await call('download', { token: media.token, choice: selectedQuality.id });
     setTab('downloads', true);
-    notice('بدأ التحميل. تقدر تقفل النافذة وتسيب Chrome مفتوح.', 'success');
+    notice('');
+    uiText($('action-status'), 'بدأ التحميل. تقدر تقفل النافذة وتسيب Chrome مفتوح.');
   } catch (error) { notice(error.message, 'error'); }
-  finally { renderDestination(destination); }
+  finally { startingDownload = false; renderDestination(destination); }
 });
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'session' && changes.jobs) renderJobs(changes.jobs.newValue || []);
