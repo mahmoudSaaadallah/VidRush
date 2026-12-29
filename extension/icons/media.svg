@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 362 116" preserveAspectRatio="none">
+  <style>
+    /* #ltr mirrors the artwork while keeping the play symbol pointing right. */
+    #ltr:target { transform: translateX(362px) scaleX(-1); }
+    #ltr:target .playmark { transform: scaleX(-1); }
+  </style>
+  <defs>
+    <linearGradient id="bb"><stop stop-color="#102b69"/><stop offset=".47" stop-color="#0f295c"/><stop offset="1" stop-color="#0c1e43"/></linearGradient>
+    <radialGradient id="halo"><stop stop-color="#286ef5"/><stop offset=".55" stop-color="#1654d7" stop-opacity=".48"/><stop offset="1" stop-color="#113376" stop-opacity="0"/></radialGradient>
+    <linearGradient id="lip"><stop stop-color="#288af8"/><stop offset=".06" stop-color="#1c5bd4"/><stop offset=".36" stop-color="#113bb9"/><stop offset=".5" stop-color="#338cf6"/><stop offset=".54" stop-color="#166dff"/><stop offset=".95" stop-color="#1136ae"/><stop offset="1" stop-color="#229dfd"/></linearGradient>
+    <linearGradient id="top" x2="1" y2="1"><stop stop-color="#75eeff"/><stop offset=".36" stop-color="#319aff"/><stop offset=".73" stop-color="#215eef"/><stop offset="1" stop-color="#3649da"/></linearGradient>
+    <linearGradient id="light"><stop stop-color="#7ddfff"/><stop offset=".4" stop-color="#e3feff"/><stop offset=".68" stop-color="#69bdfe"/><stop offset="1" stop-color="#4b9fff"/></linearGradient>
+    <linearGradient id="side" x1=".35" y1=".1" x2=".67" y2="1"><stop stop-color="#399ffa"/><stop offset=".4" stop-color="#0052d7"/><stop offset="1" stop-color="#081e77"/></linearGradient>
+    <linearGradient id="ref" x2=".6" y2="1"><stop stop-color="#b3fdff"/><stop offset="1" stop-color="#369bff" stop-opacity=".1"/></linearGradient>
+    <pattern id="grid" width="30" height="16" patternUnits="userSpaceOnUse"><path d="m0 0 30 16M0 16 30 0" stroke="#659cff" stroke-width=".5" opacity=".44"/><circle r=".9" fill="#a5d9ff" opacity=".7"/></pattern>
+    <linearGradient id="fade"><stop stop-color="#fff"/><stop offset=".5" stop-color="#fff" stop-opacity=".68"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <mask id="mask"><rect width="207" height="116" fill="url(#fade)"/></mask>
+    <path id="plate" d="M-46 -4 Q-52 0 -46 4 L-7 25 Q0 28 7 25 L46 4 Q52 0 46 -4 L7 -25 Q0 -28 -7 -25Z"/>
+    <path id="edge" d="M-49 0v7q0 2 3 4l39 21q7 3 14 0l39-21q3-2 3-4V0L0 25Z"/>
+    <g id="layer">
+      <use href="#edge" fill="url(#lip)" stroke="#358aff" stroke-width=".8"/>
+      <use href="#plate" fill="url(#side)" stroke="url(#light)" stroke-width="1.15"/>
+      <use href="#plate" transform="scale(.9)" fill="none" stroke="#71acff" stroke-width=".7" opacity=".65"/>
+      <path d="M-46 4 -7 25 Q0 28 7 25 L46 4" stroke="#82edff" fill="none" opacity=".75"/>
+      <path d="M-46 7 -7 28 Q0 31 7 28 L46 7" stroke="#50ceff" fill="none" opacity=".67" stroke-width=".8"/>
+      <path d="M-35 11v2m3-1v2m3-1v2m3-1v2" stroke="#7cffff" stroke-linecap="round" stroke-width="1.3"/>
+    </g>
+    <g id="node"><circle r="4" fill="#2faaff" opacity=".22"/><circle r="1.65" fill="#86eaff"/><circle r=".85" fill="white"/></g>
+  </defs>
+  <g id="ltr">
+    <rect width="362" height="116" fill="url(#bb)"/>
+    <ellipse cx="66" cy="65" rx="138" ry="119" fill="url(#halo)"/>
+    <g mask="url(#mask)">
+      <rect width="207" height="116" fill="url(#grid)"/>
+      <g stroke="#499dff" stroke-width=".8" fill="none" stroke-linejoin="round">
+        <path d="m-2 91 22-12v-7l29-15M-3 99l37-20v-7l20-11m43-14 31-16h15l34-18M103 50l22-12h17l22-12M0 52l16 8 14-7M14 0l26 14v9l18 10M98 74l34 18h14l18 10m-72-22 24 13v10l28 15M0 13l42 22v11M58 105l-13 7v7"/>
+        <path d="m0 81 31-17M92 21l16-9V0M93 55l41 22h14l24 13M130 55l12-6h16l24-13M0 37l24 12M81 109v9m16-58 40 21h9" opacity=".7"/>
+      </g>
+      <g fill="#9fe6ff"><circle cx="17" cy="60" r="1.3"/><circle cx="40" cy="14" r="1.3"/><circle cx="164" cy="26" r="1.3"/><circle cx="105" cy="99" r="1.2"/><circle cx="13" cy="22" r=".9"/><circle cx="128" cy="103" r="1.6"/><circle cx="108" cy="12" r="1.4"/></g>
+    </g>
+    <use href="#node" x="20" y="79"/><use href="#node" x="128" y="31"/><use href="#node" x="134" y="77"/><use href="#node" x="16" y="60"/>
+    <g transform="translate(72,40)">
+      <use href="#plate" transform="translate(0 40) scale(1.13)" fill="#000e55" opacity=".45" stroke="#3984ff" stroke-width=".6"/>
+      <use href="#layer" y="33"/>
+      <use href="#layer" y="16.5"/>
+      <use href="#edge" fill="url(#lip)" stroke="#2b8cf7" stroke-width="1"/>
+      <use href="#plate" fill="url(#top)" stroke="url(#light)" stroke-width="1.45"/>
+      <use href="#plate" transform="scale(.88)" fill="none" stroke="#98e1ff" opacity=".5" stroke-width=".9"/>
+      <path fill="url(#ref)" d="M-45-3 -7-24Q0-27 7-24L27-13 0 5-31 10-45 3Q-51 0-45-3" opacity=".56"/>
+      <g class="playmark"><path d="M-11-10v20q0 3 4 2L18 2q3-2 0-4L-7-12q-4-1-4 2" transform="translate(0 3)" fill="#173cd1" opacity=".85"/>
+        <path d="M-11-10v20q0 3 4 2L18 2q3-2 0-4L-7-12q-4-1-4 2" fill="white" stroke="#cefcff" stroke-width=".8"/></g>
+      <path d="m-46 4 39 21q7 3 14 0L46 4" fill="none" stroke="#96e8ff" stroke-width="1.2"/>
+    </g>
+    <g stroke-linecap="round" stroke="#c0f5ff"><path d="M31 31h7m-3.5-3.5v7m74 28h7m-3.5-3.5v7M60 94h6m-3-3v6" opacity=".9"/></g>
+  </g>
+</svg>

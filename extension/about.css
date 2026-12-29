@@ -1,4 +1,4 @@
-body {
+body:has(.about-page) {
   width: auto;
   min-height: 100vh;
 }
@@ -58,3 +58,12 @@ body {
 .external-arrow { flex-shrink: 0; }
 [dir="rtl"] .external-arrow { transform: scaleX(-1); }
 #about-notice { color: var(--error); }
+
+#about-title { margin-inline-end: auto; }
+#about-dialog .about-card { padding: 0; border: 0; background: none; }
+#about-dialog .about-card h2 { font-size: 14px; }
+#about-dialog .about-card h3 { font-size: 14px; }
+#about-dialog .about-links { gap: 5px; }
+#about-dialog .about-links a { padding: 6px 11px; min-height: 39px; font-size: 12px; background: var(--surface); border: 0; }
+#about-dialog .about-links a:hover { background: var(--surface-hover); color: var(--accent); }
+#about-dialog a[href^="mailto:"] :is([data-ui], br) { display: none; }

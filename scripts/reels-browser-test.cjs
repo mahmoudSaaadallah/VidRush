@@ -86,7 +86,7 @@ async function run(chromium, extensionPath, liveUrl) {
       await popup.addInitScript(tab => { chrome.tabs.query = async () => [tab]; }, { id: tabId, url: page.url() });
       await popup.goto(`chrome-extension://${extensionId}/popup.html`);
       await popup.waitForFunction(() => document.querySelector('#download').disabled === false);
-      assert.ok(await popup.locator('#quality option').count()); await popup.close();
+      assert.equal(await popup.locator('#quality-presets input:checked').count(), 1); await popup.close();
     };
     await reopen(); await reopen(); assert.equal(inspections().length, 1);
     if (liveUrl) {

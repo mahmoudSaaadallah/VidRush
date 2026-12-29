@@ -42,16 +42,27 @@ async function main() {
 
     // Exercise the actual DOM/CSS and popup handlers with predictable Chrome/companion responses.
     // No real site is contacted, and these mocks are not part of the shipped extension.
+    const assets = new Set(['/popup.html', '/about.html', '/popup.css', '/about.css', '/about.js', '/popup.js', '/locale.js', '/theme-init.js',
+      '/icons/logo.svg', '/icons/media.svg', '/icons/48.png', '/fonts/readex.css']);
+    const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript',
+      '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
     server = http.createServer((req, res) => {
-      const allowed = new Set(['/popup.html', '/popup.css', '/popup.js', '/locale.js', '/theme-init.js', '/icons/logo.svg', '/icons/48.png']);
-      if (!allowed.has(req.url)) { res.writeHead(404); res.end(); return; }
-      res.setHeader('Content-Type', req.url.endsWith('.html') ? 'text/html; charset=utf-8' : req.url.endsWith('.css') ? 'text/css' : req.url.endsWith('.js') ? 'text/javascript' : req.url.endsWith('.svg') ? 'image/svg+xml' : 'image/png');
+      if (!assets.has(req.url) && !/^\/fonts\/readex-(arabic|latin)-[4567]00\.woff2$/.test(req.url)) {
+        res.writeHead(404); res.end(); return;
+      }
+      res.setHeader('Content-Type', types[path.extname(req.url)]);
       res.end(fs.readFileSync(path.join(extensionPath, req.url.slice(1))));
     });
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     const base = `http://127.0.0.1:${server.address().port}`;
     const page = await context.newPage();
     page.on('pageerror', error => errors.push(error.message));
+    await page.route(/^https?:/, route => {
+      const url = new URL(route.request().url());
+      if (url.origin === base) return route.continue();
+      errors.push('Unexpected external request from popup: ' + url.origin);
+      return route.abort();
+    });
     await page.addInitScript(extensionVersion => {
       const listeners = [];
       window.testMode = 'ready';
@@ -61,6 +72,9 @@ async function main() {
       window.currentTab = { id: 1, url: 'https://example.com/watch?v=test' };
       window.bootstrapJobs = [];
       window.captureState = { enabled: false, active: false, count: 0 };
+      window.publishPreparation = state => listeners.forEach(listener => listener({
+        preparations: { newValue: { [window.currentTab.id]: state } },
+      }, 'session'));
       let selections = 0, jobNumber = 0, currentJob;
       const updateJobs = () => listeners.forEach(listener => listener({ jobs: { newValue: [currentJob] } }, 'session'));
       window.completeJob = () => { currentJob = { ...currentJob, status: 'completed', percent: 100 }; updateJobs(); };
@@ -72,6 +86,12 @@ async function main() {
           reload() { window.updateActivated = true; },
           async sendMessage(message) {
             window.actions.push(message);
+            // Simulate the popup's first cached lookup arriving after a newer scan.
+            if (message.action === 'preparation' && !window.releaseInitialPreparation) {
+              return new Promise(resolve => {
+                window.releaseInitialPreparation = () => resolve({ ok: true, data: { status: 'waiting' } });
+              });
+            }
             if (message.action === 'captureStatus') return { ok: true, data: window.captureState };
             if (message.action === 'startCapture') { window.captureState.active = true; return { ok: true, data: window.captureState }; }
             if (message.action === 'stopCapture') { window.captureState.active = false; return { ok: true, data: window.captureState }; }
@@ -93,13 +113,15 @@ async function main() {
               if (window.testMode === 'unsupported') return { ok: false, error: 'No downloadable video with audio was found.' };
               const slow = message.url.endsWith('/slow-video');
               if (slow) await new Promise(resolve => { window.releaseSlowAnalysis = resolve; });
-              const title = slow ? 'Old delayed video' : message.url.endsWith('/latest-video') ? 'Latest video' : '<script>alert(1)</script> — فيديو تجريبي';
+              const title = slow ? 'Old delayed video' : message.url.endsWith('/latest-video') ? 'Latest video'
+                : window.testMode === 'unsafe-title' ? '<script>alert(1)</script> — فيديو تجريبي' : 'رحلة قصيرة إلى البحر — فيديو تجريبي';
               return { ok: true, data: { token: 'video', title, duration: 83, site: 'Test site',
                 browser: window.testMode === 'multiple' && message.sourceIndex === 1,
                 sourceIndex: message.sourceIndex || 0,
                 detectedSources: window.testMode === 'multiple' ? [{ index: 0, label: 'HLS · first.test' }, { index: 1, label: 'فيديو · second.test' }] : undefined,
                 options: [
                 { id: '1080', height: 1080, fps: 60, container: 'mp4', label: '1080p · 60 fps · MP4', bytes: 1024 ** 2 * 85 },
+                { id: '1080-webm', height: 1080, fps: 30, container: 'webm', label: '1080p · WEBM' },
                 { id: '720', height: 720, fps: 30, container: 'mp4', label: '720p · MP4', bytes: 1024 ** 2 * 40 },
                 { id: '480', height: 480, fps: 30, container: 'mp4', label: '480p · MP4' },
                 { id: '360', height: 360, fps: 30, container: 'mp4', label: '360p · MP4' },
@@ -144,8 +166,14 @@ async function main() {
         },
       };
     }, manifest.version);
-    await page.goto(`${base}/popup.html`);
+    const [artwork] = await Promise.all([
+      page.waitForResponse(response => new URL(response.url()).pathname === '/icons/media.svg'),
+      page.goto(`${base}/popup.html`),
+    ]);
+    assert.equal(artwork.status(), 200);
     await page.locator('#video').waitFor({ state: 'visible' });
+    await page.evaluate(() => document.fonts.ready);
+    assert.ok(await page.evaluate(() => [...document.fonts].some(font => font.family === 'Readex' && font.status === 'loaded')));
     assert.equal(await page.locator('#extension-version').innerText(), 'v' + manifest.version);
     await page.setViewportSize({ width: 400, height: 600 });
     await page.locator('#discovery-settings').click();
@@ -154,25 +182,35 @@ async function main() {
     await page.evaluate(() => { window.allowFull = true; });
     await page.locator('#enable-discovery').click();
     await page.locator('#stop-discovery').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#stop-discovery').getAttribute('aria-checked'), 'true');
     assert.deepEqual(await page.evaluate(() => window.requestedOrigins), ['http://*/*', 'https://*/*']);
     const dialogBounds = await page.locator('#discovery-dialog').boundingBox();
     assert.ok(dialogBounds.y >= 0 && dialogBounds.y + dialogBounds.height <= 600, 'The permissions dialog must fit the real popup viewport.');
+    await page.mouse.move(0, 0);
     await page.locator('body').screenshot({ path: path.join(artifacts, 'popup-comprehensive.png'), animations: 'disabled' });
     await page.locator('#stop-discovery').click();
     await page.locator('#start-discovery').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#start-discovery').getAttribute('aria-checked'), 'false');
     await page.locator('#start-discovery').click();
     await page.locator('#disable-discovery').click();
     await page.locator('#enable-discovery').waitFor({ state: 'visible' });
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('#discovery-settings').evaluate(element => element === document.activeElement), true);
-    assert.equal(await page.locator('#quality option').count(), 4);
     assert.equal(await page.locator('.quality-option').count(), 3);
-    const selectedQuality = await page.locator('#quality').inputValue();
+    const quality = page.locator('#quality-presets input:checked');
+    const options = page.locator('#picker-dialog .picker-option');
+    const selectedQuality = await quality.inputValue();
+    await page.locator('#quality-more').click();
+    assert.equal(await options.count(), 5);
+    assert.equal(await page.locator('#picker-dialog .picker-option[aria-pressed=true]').getAttribute('value'), selectedQuality);
+    await page.keyboard.press('Escape');
+    assert.ok(await page.locator('#quality-more').evaluate(button => document.activeElement === button));
+    assert.equal(await quality.inputValue(), selectedQuality);
     const requestsBeforeSwitch = await page.evaluate(() => window.actions.filter(action => action.action === 'analyze').length);
     await page.getByRole('button', { name: 'Switch to English' }).click();
     assert.equal(await page.locator('html').getAttribute('dir'), 'ltr');
     assert.match(await page.locator('#download').innerText(), /^Download video/);
-    assert.equal(await page.locator('#quality').inputValue(), selectedQuality);
+    assert.equal(await quality.inputValue(), selectedQuality);
     assert.equal(await page.evaluate(() => window.actions.filter(action => action.action === 'analyze').length), requestsBeforeSwitch);
     await page.getByRole('button', { name: 'التبديل إلى العربية' }).click();
     assert.equal(await page.locator('html').getAttribute('dir'), 'rtl');
@@ -194,11 +232,15 @@ async function main() {
     assert.equal(await page.locator('#empty').isVisible(), true);
     await page.keyboard.press('ArrowRight');
     assert.equal(await page.locator('#tab-video').getAttribute('aria-selected'), 'true');
+    await page.evaluate(() => { window.testMode = 'unsafe-title'; });
+    await page.locator('#refresh').click();
     assert.match(await page.locator('#title').innerText(), /<script>/);
     assert.equal(await page.locator('#title script').count(), 0);
     await page.setViewportSize({ width: 400, height: 600 });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), false);
-    await page.locator('#title').evaluate(element => { element.textContent = 'رحلة قصيرة إلى البحر — فيديو تجريبي'; });
+    await page.evaluate(() => { window.testMode = 'ready'; });
+    await page.locator('#refresh').click();
+    await page.locator('#video').waitFor({ state: 'visible' });
     assert.equal(await page.locator('#destination-path').inputValue(), 'C:\\Videos');
     await page.evaluate(() => { window.folderOutcome = 'cancel'; });
     await page.locator('#choose-folder').click();
@@ -233,9 +275,9 @@ async function main() {
         }
         const body = getComputedStyle(document.body);
         const action = getComputedStyle(document.getElementById('download'));
-        const label = getComputedStyle(document.querySelector('.field-label'));
-        const source = getComputedStyle(document.querySelector('.source'));
-        return { body: contrast(body.color, body.backgroundColor), action: contrast(action.color, action.backgroundColor), secondary: contrast(label.color, source.backgroundColor) };
+        const tile = document.querySelector('.quality-option:not(:has(:checked))');
+        const label = getComputedStyle(tile.querySelector('small'));
+        return { body: contrast(body.color, body.backgroundColor), action: contrast(action.color, action.backgroundColor), secondary: contrast(label.color, getComputedStyle(tile).backgroundColor) };
       });
       for (const [name, ratio] of Object.entries(values)) assert.ok(ratio >= 4.5, name + ' contrast must be at least 4.5:1, got ' + ratio);
     }
@@ -243,19 +285,26 @@ async function main() {
     await page.getByRole('switch').click();
     await page.locator('body').screenshot({ path: path.join(artifacts, 'popup-ready-light.png'), animations: 'disabled' });
     await checkContrast();
-    await page.locator('#quality-more summary').click();
-    await page.locator('#quality').selectOption('360');
-    assert.equal(await page.locator('.quality-option input:checked').count(), 0);
-    await page.locator('#quality-more summary').click();
-    await page.locator('.quality-option').filter({ has: page.locator('input[value="480"]') }).click();
-    assert.equal(await page.locator('#quality').inputValue(), '480');
+    assert.match(await page.locator('.quality-option:has(:checked) small').innerText(), /85(?:\.0)? MB/);
+    assert.doesNotMatch(await page.locator('.quality-option:has(input[value="480"])').innerText(), /≈|[MG]B/);
+    await page.locator('.quality-option:has(input[value="480"])').click();
+    assert.equal(await quality.inputValue(), '480');
+    for (const id of ['360', '1080-webm']) {
+      await page.locator('#quality-more').click();
+      await page.locator(`#picker-dialog .picker-option[value="${id}"]`).click();
+      assert.ok(await page.locator('#picker-dialog').isHidden());
+      assert.equal(await quality.inputValue(), id, 'The selected quality must always have a visible tile.');
+      assert.equal(await page.locator('.quality-option').count(), 3);
+    }
+    assert.match(await page.locator('#download').innerText(), /WEBM/i);
     await page.locator('input[value="720"]').focus();
     await page.keyboard.press('Space');
-    assert.equal(await page.locator('#quality').inputValue(), '720');
+    assert.equal(await quality.inputValue(), '720');
     await page.locator('#download').click();
     await page.locator('.job').waitFor();
     assert.equal(await page.evaluate(() => window.actions.find(action => action.action === 'download').choice), '720');
     assert.equal(await page.locator('#tab-downloads').getAttribute('aria-selected'), 'true');
+    assert.equal(await page.locator('#downloads-count').innerText(), '1');
     assert.match(await page.locator('.job-percent').innerText(), /45%/);
     await page.getByRole('button', { name: 'Switch to English' }).click();
     assert.equal(await page.locator('.job-status').innerText(), 'Downloading');
@@ -275,6 +324,7 @@ async function main() {
     await page.waitForFunction(() => document.getElementById('destination-path').value.startsWith('E:'));
     await page.evaluate(() => window.completeJob());
     await page.locator('#tab-downloads').click();
+    assert.ok(await page.locator('#downloads-count').isHidden());
     await page.locator('.open-job').click();
     assert.equal(await page.evaluate(() => window.actions.filter(action => action.action === 'openFolder').at(-1).jobId), 'job1');
     assert.equal(await page.locator('.job-destination').innerText(), 'D:\\الفيديوهات المختارة');
@@ -294,11 +344,18 @@ async function main() {
     await page.evaluate(() => { window.currentTab.url = 'https://www.facebook.com/slow-video'; });
     await page.locator('#refresh').click();
     await page.waitForFunction(() => typeof window.releaseSlowAnalysis === 'function');
+    assert.ok(await page.locator('#scanning').isVisible());
+    assert.ok(await page.locator('#download').isDisabled());
     await page.evaluate(() => { window.currentTab.url = 'https://www.facebook.com/latest-video'; });
     await page.locator('#refresh').click();
     await page.waitForFunction(() => document.getElementById('title').textContent === 'Latest video');
-    await page.evaluate(async () => { window.releaseSlowAnalysis(); await new Promise(resolve => setTimeout(resolve, 20)); });
+    await page.evaluate(async () => {
+      window.releaseSlowAnalysis();
+      window.releaseInitialPreparation();
+      await new Promise(resolve => setTimeout(resolve, 20));
+    });
     assert.equal(await page.locator('#title').innerText(), 'Latest video');
+    assert.ok(await page.locator('#video').isVisible(), 'A late cached snapshot must not clear a new video.');
     await page.evaluate(() => { window.testMode = 'legacy'; document.getElementById('setup').hidden = false; });
     await page.locator('#reconnect').click();
     await page.locator('#helper-update').waitFor({ state: 'visible' });
@@ -349,11 +406,21 @@ async function main() {
     await page.evaluate(() => { window.testMode = 'multiple'; });
     await page.locator('#refresh').click();
     await page.locator('#source-picker').waitFor({ state: 'visible' });
-    await page.locator('#video-source').selectOption('1');
+    await page.locator('#video-source').click();
+    assert.equal(await options.count(), 2);
+    await page.locator('#picker-dialog .picker-option[value="1"]').click();
     await page.locator('#browser-note').waitFor({ state: 'visible' });
     assert.equal(await page.evaluate(() => window.actions.at(-1).action), 'selectSource');
-    assert.equal(await page.locator('#video-source').inputValue(), '1');
-    assert.match(await page.locator('#audio-note').innerText(), /حسب المصدر/);
+    assert.equal(await page.locator('#video-source').evaluate(button => button.value), '1');
+    assert.match(await page.locator('#browser-note').innerText(), /صفحة الفيديو مفتوحة/);
+    await page.locator('#video-source').click();
+    await page.evaluate(() => window.publishPreparation({ status: 'ready', media: {
+      token: 'video', title: 'Only one player remains', site: 'Generic',
+      options: [{ id: '360', height: 360, label: '360p · MP4' }],
+    } }));
+    assert.ok(await page.locator('#picker-dialog').isHidden(), 'Close the list if a second player disappears.');
+    assert.equal(await page.locator('#extractor').innerText(), 'courses.example.com');
+    assert.equal(await quality.inputValue(), '360');
     await page.evaluate(() => { window.testMode = 'missing'; });
     // Reconnect through the same initialization path used by the real popup.
     await page.locator('#reconnect').evaluate(element => { element.closest('#setup').hidden = false; });
@@ -394,6 +461,7 @@ async function main() {
     // Use the real extension storage, independent of the deterministic helper mock.
     async function openThemePopup(browserContext) {
       const popup = await browserContext.newPage();
+      await popup.setViewportSize({ width: 400, height: 600 });
       await popup.addInitScript(() => { chrome.runtime.sendMessage = async () => ({ ok: false, error: 'Theme test without a native companion.' }); });
       await popup.goto('chrome-extension://' + id + '/popup.html');
       await popup.locator('#setup').waitFor({ state: 'visible' });
@@ -406,15 +474,24 @@ async function main() {
     await themePopup.waitForFunction(async () => (await chrome.storage.local.get('theme')).theme === 'light');
     await themePopup.getByRole('button', { name: 'Switch to English' }).click();
     await themePopup.getByRole('heading', { name: 'Companion disconnected' }).waitFor();
+    await themePopup.locator('#about-button').click();
+    const inlineProfile = themePopup.locator('#about-dialog .about-card');
+    await inlineProfile.waitFor({ state: 'visible' });
+    assert.match(await inlineProfile.innerText(), /Mahmoud Saadallah/);
+    const inlineLinks = await inlineProfile.locator('a').evaluateAll(links => links.map(link => link.href));
+    await themePopup.screenshot({ path: path.join(artifacts, 'popup-about.png'), animations: 'disabled' });
     const [about] = await Promise.all([
       context.waitForEvent('page'),
       themePopup.getByRole('link', { name: 'About', exact: true }).click(),
     ]);
+    await themePopup.keyboard.press('Escape');
+    await themePopup.locator('#about-dialog').waitFor({ state: 'hidden' });
     await about.getByRole('heading', { name: 'About VidRush' }).waitFor();
     assert.equal(new URL(about.url()).pathname, '/about.html');
     assert.equal(await about.locator('#about-version').innerText(), 'v' + manifest.version);
     assert.equal(await about.locator('html').getAttribute('data-theme'), 'light');
     const contact = about.getByRole('navigation', { name: 'Get in touch' });
+    assert.deepEqual(inlineLinks, await contact.getByRole('link').evaluateAll(links => links.map(link => link.href)));
     assert.deepEqual(await contact.getByRole('link').evaluateAll(links => links.map(link => link.href)), [
       'https://www.linkedin.com/in/mahmoudsaaadallah/',
       'https://www.facebook.com/mahmoudsaaadallah/',

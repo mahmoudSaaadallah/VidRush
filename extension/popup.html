@@ -5,51 +5,77 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>VidRush</title>
   <script src="theme-init.js"></script>
+  <link rel="stylesheet" href="fonts/readex.css">
   <link rel="stylesheet" href="popup.css">
+  <link rel="stylesheet" href="about.css">
   <script src="locale.js" defer></script>
   <script src="popup.js" defer></script>
 </head>
 <body>
   <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <symbol id="i-link" viewBox="0 0 24 24"><path d="m10 13 4-4m-6 6-1 1a4 4 0 0 1-6-6l4-4a4 4 0 0 1 6 0m2 2 1-1a4 4 0 0 1 6 6l-4 4a4 4 0 0 1-6 0" transform="translate(1 1)"/></symbol>
-    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M6 7a7 7 0 0 1 11-1l3 3M4 15l3 3a7 7 0 0 0 11-1"/></symbol>
-    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
-    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></symbol>
-    <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18M17 3v18M3 8h4m-4 8h4m10-8h4m-4 8h4m-11-7 4 3-4 3Z"/></symbol>
-    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
-    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10Z"/></symbol>
-    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
-    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/></symbol>
-    <symbol id="i-language" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a18 18 0 0 1 0 18 18 18 0 0 1 0-18Z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.8 13.3A9 9 0 0 1 10.7 3.2a9 9 0 1 0 10.1 10.1Z"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4" ry="9.5"/><path d="M2.5 12h19"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="m10.2 2-.6 2.4-2.3 1.3L5 5 3 8.5l1.8 1.8v3.4L3 15.5 5 19l2.3-.7 2.3 1.3.6 2.4h3.6l.6-2.4 2.3-1.3 2.3.7 2-3.5-1.8-1.8v-3.4L21 8.5 19 5l-2.3.7-2.3-1.3-.6-2.4z"/><circle cx="12" cy="12" r="3.4"/></symbol>
+    <symbol id="i-video" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="3.5"/><path d="m10 8.7 5.3 3.3-5.3 3.3Z" stroke-width="1.4" fill="currentColor"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 15.5V19q0 2 2 2h14q2 0 2-2v-3.5"/></symbol>
+    <symbol id="i-jobs" viewBox="0 0 24 24"><path d="M3 14h5l2 3h4l2-3h5M7 6H5l-2 8v5.5Q3 21 5 21h14q2 0 2-1.5V14l-2-8h-2M12 2v10M9 9l3 3 3-3"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M2 8V6q0-2 2-2h5l2.4 2.6H20q2 0 2 2V18q0 2-2 2H4q-2 0-2-2Z"/><path d="M2 9h19"/></symbol>
+    <symbol id="i-waveform" viewBox="0 0 24 24"><path d="M2 10v4m4-8v12m4-15v18m4-14v10m4-12v14m4-9v4" stroke-width="2.05"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m4.7 12 4.6 4.6 10-10"/></symbol>
+    <symbol id="i-done" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m8 12 2.8 2.8 5.6-5.6"/></symbol>
+    <symbol id="i-retry" viewBox="0 0 24 24"><path d="M20.5 10a8.6 8.6 0 0 0-15-3L3 10m0-6v6h6m-5.5 4a8.6 8.6 0 0 0 15 3l2.5-3m0 6v-6h-6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5.5M12 7.5v.2" stroke-width="2.1"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="i-out" viewBox="0 0 24 24"><path d="m5 19 14-14M6 5h13v13"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15.2 15.2 6 6"/></symbol>
   </svg>
   <div class="app-shell">
-    <span id="action-status" class="sr-only" role="status" aria-live="polite"></span>
+    <span id="action-status" class="sr-only" role="status"></span>
     <header class="app-header">
-      <div id="brand"><img src="icons/logo.svg" width="32" height="32" alt=""><span dir="ltr">VidRush</span></div>
+      <div id="brand"><img src="icons/logo.svg" width="31" height="31" alt=""><b dir="ltr">VidRush</b></div>
       <div class="header-actions">
-        <span id="connection" class="badge"><span class="status-dot" aria-hidden="true"></span><span id="connection-label" data-ui>جارٍ الاتصال</span></span>
-        <button id="language-toggle" class="language-toggle" type="button" aria-label="Switch to English" title="Switch to English" disabled><svg class="icon" aria-hidden="true"><use href="#i-language"/></svg><span aria-hidden="true">EN</span></button>
+        <button id="language-toggle" class="language-toggle" dir="ltr" aria-label="Switch to English" title="Switch to English" disabled>
+          <svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg><span aria-hidden="true">EN</span>
+        </button>
+        <button id="theme-toggle" class="icon-button" role="switch" aria-checked="true" aria-label="الوضع الداكن" data-ui-attrs="aria-label">
+          <svg class="icon" aria-hidden="true"><use id="theme-icon" href="#i-sun"/></svg>
+        </button>
+        <button id="discovery-settings" class="icon-button" aria-haspopup="dialog" title="الفحص الشامل" aria-label="الفحص الشامل" data-ui-attrs="title aria-label"><svg class="icon" aria-hidden="true"><use href="#i-gear"/></svg></button>
       </div>
     </header>
-
-    <div class="theme-row">
-      <span class="theme-label"><svg class="icon" aria-hidden="true"><use id="theme-icon" href="#i-moon"/></svg><span id="theme-label" data-ui>الوضع الداكن</span></span>
-      <button id="discovery-settings" class="text-button" type="button" aria-haspopup="dialog" data-ui>الفحص الشامل</button>
-      <button id="theme-toggle" type="button" role="switch" aria-checked="true" aria-labelledby="theme-label"><span class="switch-track"><span class="switch-thumb"></span></span></button>
-    </div>
-
     <nav class="tabs" role="tablist" aria-label="أقسام VidRush" data-ui-attrs="aria-label">
-      <button id="tab-video" type="button" role="tab" aria-selected="true" aria-controls="panel-video" data-ui>تحميل فيديو</button>
-      <button id="tab-downloads" type="button" role="tab" aria-selected="false" aria-controls="panel-downloads" tabindex="-1"><span data-ui>التحميلات</span> <span id="downloads-count" class="count" hidden>0</span></button>
+      <button id="tab-video" role="tab" aria-selected="true" aria-controls="panel-video"><svg class="icon" aria-hidden="true"><use href="#i-video"/></svg><span data-ui>الفيديو الحالي</span></button>
+      <button id="tab-downloads" role="tab" aria-selected="false" aria-controls="panel-downloads" tabindex="-1">
+        <svg class="icon" aria-hidden="true"><use href="#i-jobs"/></svg><span data-ui>التحميلات</span><span id="downloads-count" hidden></span>
+      </button>
     </nav>
 
     <main id="main-content">
-      <div id="notice" class="notice" role="status" aria-live="polite" data-ui>جارٍ الاتصال بالبرنامج المساعد…</div>
+      <div id="notice" class="notice" role="status" dir="auto" data-ui>جارٍ الاتصال بالبرنامج المساعد…</div>
       <section id="panel-video" role="tabpanel" aria-labelledby="tab-video">
         <section class="source" aria-label="صفحة الفيديو الحالية" data-ui-attrs="aria-label">
-          <svg class="icon source-icon" aria-hidden="true"><use href="#i-link"/></svg>
-          <div class="source-copy"><span class="field-label" data-ui>الصفحة الحالية</span><div id="site" dir="ltr">—</div></div>
-          <button id="refresh" class="outline-button" type="button" title="إعادة فحص الصفحة الحالية" aria-label="إعادة فحص الصفحة الحالية" disabled data-ui-attrs="title aria-label"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg><span data-ui>تحديث</span></button>
+          <div class="site-row">
+            <bdi id="site">—</bdi>
+            <svg class="icon" aria-hidden="true"><use href="#i-video"/></svg>
+            <svg id="youtube" viewBox="0 0 24 17" aria-hidden="true" hidden>
+              <rect width="24" height="17" rx="5" fill="#ff1e27"/><path d="M9.5 4.6 16 8.5l-6.5 3.9Z" fill="white"/>
+            </svg>
+            <bdi id="extractor"></bdi><span id="duration" dir="ltr"></span>
+            <div id="source-picker" hidden>
+              <button id="video-source" aria-haspopup="dialog" aria-label="اختيار الفيديو المكتشف" data-ui-attrs="aria-label">
+                <bdi dir="ltr"></bdi><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>
+              </button>
+            </div>
+          </div>
+          <h1 id="title" dir="auto"></h1>
+          <div class="source-actions">
+            <span class="ready"><svg class="icon" aria-hidden="true"><use href="#i-done"/></svg><span data-ui>جاهز للتحميل</span></span>
+            <button id="refresh" title="إعادة فحص الصفحة الحالية" aria-label="إعادة فحص الصفحة الحالية" disabled data-ui-attrs="title aria-label">
+              <svg class="icon" aria-hidden="true"><use href="#i-retry"/></svg><span data-ui>تحديث</span>
+            </button>
+          </div>
         </section>
 
         <section id="helper-update" class="update-card" aria-labelledby="update-heading" hidden>
@@ -67,82 +93,138 @@
           <details class="support-details"><summary data-ui>معلومات الدعم</summary><label for="extension-id" data-ui>معرّف الإضافة</label><input id="extension-id" readonly dir="ltr"></details>
         </section>
 
+        <div id="scanning" class="placeholder" hidden>
+          <svg class="icon" aria-hidden="true"><use href="#i-retry"/></svg>
+          <h2 data-ui>جارٍ تجهيز الجودات…</h2>
+          <p data-ui>تقدر تقفل النافذة. هنكمّل الفحص في الخلفية.</p>
+        </div>
         <div id="video-placeholder" class="placeholder" hidden>
-          <svg class="icon" aria-hidden="true"><use href="#i-film"/></svg><p id="placeholder-message" data-ui>افتح صفحة فيديو لعرض الجودات المتاحة.</p>
+          <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><p id="placeholder-message" data-ui>افتح صفحة فيديو لعرض الجودات المتاحة.</p>
           <button id="scan-player" class="outline-button" type="button" hidden data-ui>تفعيل الفحص التلقائي</button>
           <p id="scan-hint" hidden data-ui>مرة واحدة: اسمح بالوصول إلى مواقع الويب ليعمل فحص المشغّلات تلقائيًا. تقدر تلغي الإذن من إعدادات الفحص الشامل. لو أُغلقت النافذة بعد السماح افتحها مجددًا.</p>
         </div>
 
         <section id="video" aria-label="خيارات الفيديو" hidden data-ui-attrs="aria-label">
-          <div id="source-picker" class="source-picker" hidden><label for="video-source" data-ui>الفيديو المكتشف</label><select id="video-source" aria-label="اختيار الفيديو المكتشف" data-ui-attrs="aria-label"></select></div>
-          <div class="video-summary">
-            <span class="video-icon"><svg class="icon" aria-hidden="true"><use href="#i-film"/></svg></span>
-            <div class="video-copy"><h1 id="title" dir="auto"></h1><div class="video-meta"><span id="extractor"></span><span id="duration" dir="ltr"></span></div></div>
+          <div class="section-heading quality-heading">
+            <h2 id="quality-heading" data-ui>جودة الفيديو</h2>
+            <button id="quality-more" class="text-button" aria-haspopup="dialog"><span data-ui>كل الجودات</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></button>
           </div>
-          <p id="browser-note" class="small-note" hidden data-ui>التحميل عبر المتصفح: سيب صفحة الفيديو مفتوحة لحد ما التحميل يخلص.</p>
-
-          <div id="audio-picker" class="source-picker" hidden>
-            <label class="section-label" for="audio-track" data-ui>المسار الصوتي</label>
-            <select id="audio-track" aria-describedby="audio-hint"></select>
-            <p id="audio-hint" class="small-note"></p>
-          </div>
-
-          <fieldset class="quality-card">
-            <legend class="sr-only" data-ui>جودة التحميل</legend>
-            <div class="section-heading"><span id="quality-heading" class="section-label" data-ui>الجودة</span><details id="quality-more"><summary data-ui>كل الجودات</summary><label class="sr-only" for="quality" data-ui>اختيار الجودة من القائمة الكاملة</label><select id="quality"></select></details></div>
-            <div id="quality-presets" class="quality-presets" role="radiogroup" aria-labelledby="quality-heading"></div>
-            <div class="quality-meta"><span id="quality-details" dir="ltr"></span><span id="audio-note" data-ui>الصوت مضمّن</span></div>
-          </fieldset>
-
-          <div class="destination" id="destination">
-            <label class="section-label" for="destination-path" data-ui>مكان الحفظ</label>
-            <div class="folder-row">
-              <svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>
+          <div id="quality-presets" role="radiogroup" aria-labelledby="quality-heading"></div>
+          <div class="options">
+            <div id="audio-picker" hidden>
+              <button id="audio-track" class="row" aria-haspopup="dialog" aria-describedby="audio-hint">
+                <svg class="icon" aria-hidden="true"><use href="#i-waveform"/></svg><span data-ui>المسار الصوتي</span><bdi id="audio-language"></bdi>
+                <span class="original" hidden data-ui>الأصلي</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg>
+              </button>
+              <p id="audio-hint" class="sr-only"></p>
+            </div>
+            <div id="audio-note" class="row" hidden><svg class="icon" aria-hidden="true"><use href="#i-waveform"/></svg><span data-ui>الصوت مضمّن</span></div>
+            <p id="browser-note" class="row" hidden><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><span data-ui>التحميل عبر المتصفح: سيب صفحة الفيديو مفتوحة لحد ما التحميل يخلص.</span></p>
+            <div class="row" id="destination">
+              <svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg><label for="destination-path" data-ui>مكان الحفظ</label>
               <input id="destination-path" readonly dir="ltr" aria-describedby="destination-hint">
-              <button id="choose-folder" class="text-button" type="button" aria-label="اختيار مجلد الحفظ" disabled data-ui data-ui-attrs="aria-label">تغيير</button>
+              <button id="choose-folder" class="text-button" aria-label="اختيار مجلد الحفظ" disabled data-ui data-ui-attrs="aria-label">تغيير</button>
             </div>
             <p id="destination-hint" class="sr-only" data-ui>اختار المجلد في نافذة Windows، ثم افتح الإضافة مجددًا لو اتقفلت.</p>
           </div>
-
-          <div class="download-bar">
-            <button id="download" class="primary download-button" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-ui>تحميل الفيديو</span></button>
-          </div>
+          <button id="download" class="primary" aria-describedby="quality-details" disabled><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-ui>تحميل الفيديو</span><small id="quality-details" dir="ltr"></small></button>
         </section>
       </section>
-
       <section id="panel-downloads" role="tabpanel" aria-labelledby="tab-downloads" hidden>
-        <div class="section-heading downloads-heading"><h1 data-ui>التحميلات</h1><button id="folder" class="outline-button" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg><span data-ui>فتح المجلد</span></button></div>
-        <div id="empty" class="empty"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><h2 data-ui>لسه مفيش تحميلات</h2><p data-ui>اختار فيديو من تبويب تحميل فيديو، وابدأ التحميل.</p><button id="back-to-video" class="outline-button" type="button" data-ui>اختار فيديو</button></div>
+        <div class="section-heading downloads-heading">
+          <h1 data-ui>التحميلات</h1>
+          <button id="folder" class="text-button" disabled><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg><span data-ui>فتح المجلد</span></button>
+        </div>
+        <div id="empty" class="empty">
+          <svg class="icon" aria-hidden="true"><use href="#i-jobs"/></svg><h2 data-ui>لسه مفيش تحميلات</h2>
+          <p data-ui>اختار جودة الفيديو وابدأ التحميل علشان تتابعه هنا.</p>
+          <button id="back-to-video" class="primary" data-ui>اختار فيديو</button>
+        </div>
         <div id="jobs" aria-label="قائمة التحميلات" data-ui-attrs="aria-label"></div>
+        <p class="download-note"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><span data-ui>التحميل بيكمل بعد إغلاق نافذة الإضافة.</span></p>
       </section>
     </main>
     <footer>
-      <span data-ui>التحميل يكمل بعد إغلاق النافذة</span>
-      <span id="extension-version" dir="ltr" aria-label="إصدار VidRush" title="إصدار الإضافة" data-ui-attrs="aria-label title"></span>
-      <span id="version" dir="ltr"></span>
-      <a class="about-link" href="about.html" target="_blank" rel="noopener" data-ui>عن الإضافة</a>
+      <div class="connection-info">
+        <span id="connection" class="badge"><span class="status-dot"></span><span id="connection-label" data-ui>جارٍ الاتصال</span></span>
+        <span id="extension-version" dir="ltr" aria-label="إصدار VidRush" title="إصدار الإضافة" data-ui-attrs="aria-label title"></span>
+      </div>
+      <button id="about-button" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-info"/></svg><span data-ui>عن الإضافة</span></button>
     </footer>
   </div>
 
-  <dialog id="discovery-dialog" aria-labelledby="discovery-title">
-    <div class="section-heading"><h2 id="discovery-title" data-ui>الفحص الشامل</h2><button id="close-discovery" class="text-button" type="button" aria-label="إغلاق إعدادات الفحص" data-ui data-ui-attrs="aria-label">إغلاق</button></div>
-    <p data-ui>يجهّز جودات الفيديو تلقائيًا أثناء التشغيل، حتى والنافذة مقفولة.</p>
-    <p data-ui>يعمل في التبويبات التي تسمح لها في Chrome. الرقم على الأيقونة يعبّر عن الفيديوهات الجاهزة. لا ينسخ كلمات السر أو كوكيز الحساب.</p>
-    <p id="capture-status" role="status" data-ui>جارٍ قراءة حالة الفحص…</p>
-    <button id="enable-discovery" class="primary" type="button" data-ui>تفعيل الفحص الشامل</button>
-    <button id="start-discovery" class="primary" type="button" hidden data-ui>تشغيل التجهيز التلقائي</button>
-    <button id="stop-discovery" class="outline-button" type="button" hidden data-ui>إيقاف التجهيز التلقائي</button>
-    <button id="disable-discovery" class="text-button" type="button" hidden data-ui>إيقاف الفحص وإزالة الصلاحية إن أمكن</button>
-    <p class="small-note" data-ui>السماح مرة واحدة. بعدها نفحص المشغّل تلقائيًا إذا تعذّر تحليل رابط الصفحة. شغّل الفيديو أولًا؛ ولو غيّرت الفيديو أو الجودة اضغط تحديث. مش كل طرق البث أو المحتوى المحمي مدعومين.</p>
+  <dialog id="picker-dialog" aria-labelledby="picker-title">
+    <div class="section-heading">
+      <h2 id="picker-title"></h2>
+      <button class="icon-button close" aria-label="إغلاق" data-ui-attrs="aria-label"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <div id="picker-options"></div>
+    <p id="picker-note" class="small-note" hidden></p>
   </dialog>
 
+  <dialog id="about-dialog" aria-labelledby="about-title">
+    <div class="section-heading">
+      <h2 id="about-title" data-ui>عن VidRush</h2>
+      <a class="icon-button" href="about.html" target="_blank" rel="noopener" aria-label="عن الإضافة" title="فتح في علامة تبويب جديدة" data-ui-attrs="aria-label title"><svg class="icon" aria-hidden="true"><use href="#i-out"/></svg></a>
+      <button class="icon-button close" aria-label="إغلاق" data-ui-attrs="aria-label"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+  </dialog>
+
+  <dialog id="discovery-dialog" aria-labelledby="discovery-title">
+    <div class="section-heading">
+      <h2 id="discovery-title" data-ui>الفحص الشامل</h2>
+      <button id="close-discovery" class="icon-button close" aria-label="إغلاق إعدادات الفحص" data-ui-attrs="aria-label"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <p data-ui>يفحص مشغّل الفيديو تلقائيًا لو تعذّر تحليل رابط الصفحة.</p>
+    <div class="scan-controls">
+      <button id="enable-discovery" role="switch" aria-checked="false" title="تفعيل الفحص الشامل" hidden data-ui data-ui-attrs="title">فحص المشغّل</button>
+      <button id="disable-discovery" role="switch" aria-checked="true" title="إيقاف الفحص وإزالة الصلاحية إن أمكن" aria-describedby="disable-hint" hidden data-ui data-ui-attrs="title">فحص المشغّل</button>
+      <button id="start-discovery" role="switch" aria-checked="false" title="تشغيل التجهيز التلقائي" hidden data-ui data-ui-attrs="title">تجهيز الجودات في الخلفية</button>
+      <button id="stop-discovery" role="switch" aria-checked="true" title="إيقاف التجهيز التلقائي" hidden data-ui data-ui-attrs="title">تجهيز الجودات في الخلفية</button>
+    </div>
+    <p id="capture-status" role="status" data-ui>جارٍ قراءة حالة الفحص…</p>
+    <p id="disable-hint" class="small-note" data-ui>إيقاف فحص المشغّل يوقف التجهيز ويطلب من Chrome إزالة إذن الوصول للمواقع.</p>
+    <p class="small-note" data-ui>يعمل في التبويبات التي تسمح لها في Chrome. الرقم على الأيقونة يعبّر عن الفيديوهات الجاهزة. لا ينسخ كلمات السر أو كوكيز الحساب.</p>
+    <details>
+      <summary data-ui>معلومات الدعم</summary>
+      <p class="small-note" data-ui>السماح مرة واحدة. بعدها نفحص المشغّل تلقائيًا إذا تعذّر تحليل رابط الصفحة. شغّل الفيديو أولًا؛ ولو غيّرت الفيديو أو الجودة اضغط تحديث. مش كل طرق البث أو المحتوى المحمي مدعومين.</p>
+      <bdi id="version"></bdi>
+    </details>
+    <button class="primary close" data-ui>تم</button>
+  </dialog>
+
+  <template id="quality-template">
+    <label class="quality-option">
+      <input type="radio" name="quality-preset">
+      <strong></strong><small dir="ltr"></small>
+      <span class="check"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>
+    </label>
+  </template>
+  <template id="picker-template">
+    <button class="picker-option" aria-pressed="false">
+      <bdi></bdi><span class="original" hidden data-ui>الأصلي</span>
+      <small dir="ltr"></small><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>
+    </button>
+  </template>
   <template id="job-template">
     <article class="job">
-      <div class="job-heading"><svg class="icon job-icon" aria-hidden="true"><use href="#i-film"/></svg><div class="job-copy"><strong class="job-title" dir="auto"></strong><span class="job-quality" dir="ltr"></span></div></div>
-      <div class="job-progress-label"><span class="job-status" role="status"></span><span class="job-percent" dir="ltr"></span></div>
+      <div class="job-heading">
+        <div class="job-art" aria-hidden="true"></div>
+        <div class="job-copy">
+          <strong class="job-title" dir="auto"></strong>
+          <span class="job-quality" dir="ltr"></span>
+          <span class="job-destination" dir="ltr"></span>
+        </div>
+      </div>
+      <div class="job-progress-label">
+        <svg class="icon" aria-hidden="true"><use href="#i-done"/></svg><span class="job-status" role="status"></span><span class="job-percent" dir="ltr"></span>
+        <button class="open-job text-button" hidden><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg><span data-ui>فتح المجلد</span></button>
+      </div>
       <progress max="100" value="0" aria-label="تقدّم التحميل" data-ui-attrs="aria-label"></progress>
-      <div class="job-transfer"><span class="job-speed" dir="ltr"></span><span class="job-eta"></span><button class="cancel text-button" type="button" data-ui>إلغاء</button></div>
-      <div class="job-location"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg><span class="job-destination" dir="ltr"></span><button class="open-job text-button" type="button" hidden data-ui>فتح المجلد</button></div>
+      <div class="job-transfer">
+        <span class="job-speed" dir="ltr"></span><span class="job-eta"></span>
+        <button class="cancel text-button" data-ui>إلغاء</button>
+      </div>
       <p class="job-error" dir="auto" hidden></p>
     </article>
   </template>

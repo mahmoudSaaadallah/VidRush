@@ -1,5 +1,11 @@
 # Third-party components
 
+## Bundled fonts
+
+The popup uses [Readex Pro](https://github.com/ThomasJockin/readexpro) by the Readex Pro Project Authors. VidRush includes the Latin and Arabic WOFF2 subsets for offline use. The [SIL Open Font License 1.1 and copyright notice](extension/fonts/OFL.txt) ship with the fonts.
+
+## Setup tools and development dependencies
+
 VidRush setup downloads third-party binaries at installation time. They are not committed to this repository.
 
 | Component | Source | License information |
