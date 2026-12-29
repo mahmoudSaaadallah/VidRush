@@ -4,6 +4,44 @@ const { randomUUID } = require('node:crypto');
 const { missingTracks, protectedMedia } = require('./tracks.cjs');
 const { trackMetadata, collectAudioTracks, audioSelector } = require('./audio-tracks.cjs');
 
+// Source URLs, request context and format details must never travel with
+// public choices. Keep only the selected, directly addressable streams.
+const directFormats = new WeakMap();
+
+function directSource(format) {
+  if (!['http', 'https'].includes(format.protocol) || format.fragments || format.manifest_url ||
+      format.has_drm || format.cookies || !['mp4', 'm4a', 'webm', 'mkv', 'mov', 'm4v', 'aac'].includes(format.ext)) return null;
+  const headers = {};
+  for (const [name, value] of Object.entries(format.http_headers || {})) {
+    if (/^(authorization|cookie)$/i.test(name)) return null;
+    if (/^(user-agent|referer|origin|accept|accept-language)$/i.test(name)) headers[name.toLowerCase()] = value;
+  }
+  let url;
+  try { url = validateUrl(format.url); } catch { return null; }
+  return { url, headers };
+}
+
+function directPlan(media, choice) {
+  const plan = directFormats.get(choice);
+  if (!plan) return null;
+  const streams = plan.streams.map(({ url, headers }) => {
+    const context = {};
+    if (media.referer) context.referer = media.referer;
+    if (media.context?.origin) context.origin = media.context.origin;
+    if (media.context?.userAgent) context['user-agent'] = media.context.userAgent;
+    return { url, headers: { ...context, ...headers } };
+  });
+  // Only a stable extractor ID and the exact original choice may refresh
+  // expired signatures. A generic URL or a custom pair has no such binding.
+  const refresh = plan.videoId && plan.extractor && !/^generic$/i.test(plan.extractor) &&
+    !media.pairedInfo && streams.every(stream => stream.url !== media.url) ? {
+      videoId: plan.videoId, extractor: plan.extractor, url: media.url, referer: media.referer,
+      context: media.context, selector: choice.selector, audioTrackId: choice.audioTrackId,
+      height: choice.height, fps: choice.fps, container: choice.container,
+    } : null;
+  return { streams, refresh };
+}
+
 function validateUrl(value) {
   if (typeof value !== 'string' || value.length > 8192) throw new Error('Invalid video URL.');
   let url;
@@ -50,14 +88,19 @@ function buildMedia(info, hasFfmpeg) {
       if (choices.has(key) && choices.get(key).score >= score) continue;
       const size = video.filesize || video.filesize_approx;
       const audioSize = selectedAudio && (selectedAudio.filesize || selectedAudio.filesize_approx);
-      choices.set(key, {
+      const choice = {
         id: randomUUID(), audioTrackId: track.id, height, fps, container, score,
         label: `${height ? `${height}p` : 'Original'}${fps > 30 ? ` · ${fps} fps` : ''} · ${container.toUpperCase()}`,
         bytes: size && (!needsMerge || audioSize) ? size + (audioSize || 0) : null,
         approximate: !!(video.filesize_approx || selectedAudio?.filesize_approx),
         selector: needsMerge ? `${video.format_id}+${audioSelector(selectedAudio)}` : audioSelector(video),
         needsMerge,
+      };
+      const streams = (selectedAudio ? [video, selectedAudio] : [video]).map(directSource);
+      if (streams.every(Boolean)) directFormats.set(choice, {
+        streams, videoId: info.id, extractor: info.extractor_key || info.extractor,
       });
+      choices.set(key, choice);
     }
   }
   const audioTracks = tracks.filter(track => [...choices.values()].some(choice => choice.audioTrackId === track.id));
@@ -164,4 +207,4 @@ function downloadArgs(config, url, choice, referer, context, infoJsonPath) {
   return args;
 }
 
-module.exports = { validateUrl, buildMedia, publicMedia, baseArgs, downloadArgs, refererArgs, sourceArgs, safeError, mergePairedInfos };
+module.exports = { validateUrl, buildMedia, publicMedia, directPlan, baseArgs, downloadArgs, refererArgs, sourceArgs, safeError, mergePairedInfos };

@@ -295,6 +295,60 @@ test('browser restart preserves finished history and invalidates interrupted dow
   assert.equal(h.stored.jobs[1].status, 'completed');
 });
 
+test('bootstrap restores paused work from the companion, replacing stale active jobs without automatically resuming', async () => {
+  const saved = { id: 'saved', status: 'paused', percent: 62, received: 6200, total: 10000 };
+  for (const session of [[], [{ ...saved, status: 'downloading', percent: 65 }, { id: 'missing', status: 'paused' }]]) {
+    const h = harness(session);
+    const opening = h.api.handle({ action: 'bootstrap' });
+    await tick(); h.respond(h.sent.at(-1), { capabilities: { pauseResume: true } });
+    await tick(); h.respond(h.sent.at(-1), [saved]);
+    await opening;
+    assert.deepEqual(h.stored.jobs, [saved]);
+    assert.deepEqual(h.sent.map(item => item.action), ['ping', 'status']);
+    for (let i = 0; i < 40; i++) h.callbacks.message({ event: 'job', job: { id: String(i), status: 'completed' } });
+    assert.equal(h.stored.jobs.length, 30);
+    assert.deepEqual(h.stored.jobs[0], saved);
+  }
+});
+
+test('pause and resume use only native job IDs, accept newer events, and never restart an unsafe download', async () => {
+  const active = { id: 'test', status: 'downloading', canPause: true };
+  const paused = { ...active, status: 'paused', canPause: false };
+  const h = harness();
+  const opening = h.api.handle({ action: 'bootstrap' });
+  await tick(); h.respond(h.sent.at(-1), { capabilities: { pauseResume: true } });
+  await tick(); h.respond(h.sent.at(-1), [active]);
+  await opening;
+  const pause = h.api.handle({ action: 'pause', jobId: 'test' });
+  await tick(); h.respond(h.sent.at(-1), paused);
+  await pause;
+  assert.deepEqual(h.stored.jobs, [paused]);
+  const resume = h.api.handle({ action: 'resume', jobId: 'test', url: 'untrusted', downloadDir: 'untrusted', offset: 0 });
+  await tick();
+  assert.deepEqual(Object.keys(h.sent.at(-1)).sort(), ['action', 'id', 'jobId']);
+  const unsafe = { ...paused, errorCode: 'UNSAFE_RESUME', error: 'Changed source' };
+  h.callbacks.message({ event: 'job', job: unsafe });
+  h.respond(h.sent.at(-1), active);
+  await resume;
+  assert.deepEqual(h.stored.jobs, [unsafe], 'An older acknowledgement cannot override a newer event.');
+  await assert.rejects(h.api.handle({ action: 'cancel', jobId: 'test' }), /تغيّرت حالة التحميل/);
+  assert.deepEqual(h.sent.map(item => item.action), ['ping', 'status', 'pause', 'resume']);
+  const discard = h.api.handle({ action: 'cancel', jobId: 'test', discard: true });
+  await tick(); assert.equal(h.sent.at(-1).discard, true);
+  h.respond(h.sent.at(-1), { id: 'test', status: 'cancelled' });
+  await discard;
+  assert.equal(h.stored.jobs[0].status, 'cancelled');
+});
+
+test('a legacy companion receives no pause requests and stale discard cannot cancel an active transfer', async () => {
+  const h = harness();
+  await bootstrap(h);
+  h.callbacks.message({ event: 'job', job: { id: 'active', status: 'downloading' } });
+  await assert.rejects(h.api.handle({ action: 'pause', jobId: 'active' }), /حدّث البرنامج/);
+  await assert.rejects(h.api.handle({ action: 'cancel', jobId: 'active', discard: true }), /تغيّرت حالة التحميل/);
+  assert.deepEqual(h.sent.map(item => item.action), ['ping', 'status']);
+});
+
 test('folder selection survives popup lifetime and stale bootstrap replies cannot undo it', async () => {
   const h = harness();
   const bootstrap = h.api.handle({ action: 'bootstrap' });

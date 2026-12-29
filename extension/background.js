@@ -58,8 +58,7 @@ let destination = { downloadDir: '', choosingFolder: false };
 let destinationEpoch = 0;
 const ready = chrome.storage.session.get(['jobs', 'destination', 'captureSession', 'capturePaused']).then(async result => {
   destination = { ...destination, ...result.destination, choosingFolder: false };
-  jobs = (result.jobs || []).map(job => ['downloading', 'processing'].includes(job.status)
-    ? { ...job, status: 'failed', error: 'The browser or companion restarted. Analyze the video and retry.' } : job);
+  jobs = (result.jobs || []).map(disconnectedJob);
   const preference = await chrome.storage.local.get('capturePaused');
   capturePaused = preference.capturePaused ?? result.capturePaused === true;
   capture.paused = capturePaused;
@@ -217,7 +216,26 @@ async function feedBrowserJob(job, source) {
   }
 }
 
-function saveJobs() { return chrome.storage.session.set({ jobs: jobs.slice(-30) }); }
+function disconnectedJob(job) {
+  if (!['downloading', 'processing'].includes(job.status)) return job;
+  return { ...job, status: 'failed', error: 'انقطع الاتصال. أعد فتح الإضافة للتحقق من التقدّم المحفوظ.' };
+}
+
+function rememberJob(job) {
+  const index = jobs.findIndex(item => item.id === job.id);
+  if (index >= 0) jobs[index] = job;
+  else jobs.push(job);
+}
+
+function saveJobs() {
+  // Limit history, never a transfer the user may still resume.
+  while (jobs.length > 30) {
+    const index = jobs.findIndex(job => ['completed', 'failed', 'cancelled'].includes(job.status));
+    if (index < 0) break;
+    jobs.splice(index, 1);
+  }
+  return chrome.storage.session.set({ jobs });
+}
 function saveDestination(value) {
   destination = { ...destination, ...value };
   return chrome.storage.session.set({ destination });
@@ -230,9 +248,7 @@ function connect() {
   port.onMessage.addListener(message => {
     if (message.event === 'mediaExpired') { expirePrepared(message.token); return; }
     if (message.event === 'job') {
-      const index = jobs.findIndex(job => job.id === message.job.id);
-      if (index >= 0) jobs[index] = message.job;
-      else jobs.push(message.job);
+      rememberJob(message.job);
       void saveJobs();
       return;
     }
@@ -264,8 +280,7 @@ function connect() {
     pending.clear();
     destinationEpoch++;
     void saveDestination({ choosingFolder: false });
-    jobs = jobs.map(job => ['downloading', 'processing'].includes(job.status)
-      ? { ...job, status: 'failed', error: 'The companion disconnected. Analyze the video and retry.' } : job);
+    jobs = jobs.map(disconnectedJob);
     void saveJobs();
   });
   return port;
@@ -506,11 +521,10 @@ async function handle(message) {
     const companion = await ensureCompanion();
     if (epoch === destinationEpoch) await saveDestination({ downloadDir: companion.downloadDir, choosingFolder: !!companion.choosingFolder });
     const current = await request('status');
-    for (const job of current) {
-      const index = jobs.findIndex(item => item.id === job.id);
-      if (index >= 0) jobs[index] = job;
-      else jobs.push(job);
-    }
+    // Only the companion knows which checkpoints survived a browser restart.
+    const currentIds = new Set(current.map(job => job.id));
+    jobs = jobs.filter(job => job.status !== 'paused' || currentIds.has(job.id));
+    for (const job of current) rememberJob(job);
     await saveJobs();
     return { companion: { ...companion, ...destination }, jobs };
   }
@@ -577,13 +591,30 @@ async function handle(message) {
     if (browserSource) void feedBrowserJob(job, { ...browserSource, ...browserChoice });
     return job;
   }
-  if (message.action === 'cancel') {
-    const task = browserJobs.get(message.jobId);
-    if (task) {
-      task.stopped = true;
-      void chrome.scripting.executeScript({ target: task.target, world: 'MAIN', func: browserFrameFile, args: ['cancel', { key: task.key, url: task.url }] }).catch(() => {});
+  if (['pause', 'resume', 'cancel'].includes(message.action)) {
+    const job = jobs.find(item => item.id === message.jobId);
+    if (!job) throw new Error('التحميل غير موجود في سجل الجلسة.');
+    if (message.action !== 'cancel') {
+      const companion = await ensureCompanion();
+      if (!companion.capabilities?.pauseResume) throw new Error('حدّث البرنامج المساعد لتفعيل الإيقاف المؤقت والاستكمال.');
     }
-    return request('cancel', { jobId: message.jobId });
+    const data = { jobId: job.id };
+    if (message.action === 'cancel') {
+      if ((job.status === 'paused') !== (message.discard === true)) throw new Error('تغيّرت حالة التحميل. أعد المحاولة.');
+      if (message.discard === true) data.discard = true;
+      const task = browserJobs.get(message.jobId);
+      if (task) {
+        task.stopped = true;
+        void chrome.scripting.executeScript({ target: task.target, world: 'MAIN', func: browserFrameFile, args: ['cancel', { key: task.key, url: task.url }] }).catch(() => {});
+      }
+    }
+    const result = await request(message.action, data);
+    // A newer progress event may have already replaced the previous job.
+    if (result?.id === job.id && jobs.includes(job)) {
+      rememberJob(result);
+      await saveJobs();
+    }
+    return result;
   }
   if (message.action === 'chooseFolder') {
     if (destination.choosingFolder) throw new Error('اختيار المجلد مفتوح بالفعل. أكمل الاختيار أو ألغِه.');

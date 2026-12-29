@@ -12,6 +12,8 @@ Click the blue **V** in Chrome's toolbar. Use **Current video** to choose what t
 
 *The screenshots show example video details and file sizes. The blue artwork is part of VidRush. Check the title and source to identify your video.*
 
+**New in 0.8.0** · [Pause a supported download and resume after restarting Chrome or Windows](#pause-and-resume-a-download).
+
 **Already using VidRush?** Get the updated project files and double-click **`Update.cmd`**. Wait for all active downloads to finish before clicking **Reload** on VidRush at `chrome://extensions`. See [Apply an update](#apply-an-update) for details.
 
 ## Quick start — no programming knowledge needed
@@ -30,7 +32,8 @@ Click the blue **V** in Chrome's toolbar. Use **Current video** to choose what t
 - Choose a download folder with the Windows folder picker; your choice is remembered.
 - Download video **with audio**, including formats that require merging.
 - Follow progress, cancel a download, and open the download folder.
-- Close the extension popup while downloads continue. **Keep Chrome running.**
+- Close the popup while downloads continue in Chrome.
+- Pause supported downloads and resume them later, even after your PC restarts.
 
 ## Requirements
 
@@ -91,12 +94,28 @@ The guide is saved at `%LOCALAPPDATA%\VidRush\setup-guide.html`; double-click it
 6. Click a resolution such as **720p**. For more options, click **All qualities** (`كل الجودات`) when available. The check mark shows your selection.
 7. Check the save location (`مكان الحفظ`) beside the folder icon. Click **Change** (`تغيير`) to choose a folder in Windows. Reopen VidRush if the popup closed. Your selection is saved automatically.
 8. Click **Download video** (`تحميل الفيديو`). VidRush saves the file directly to the folder shown.
-9. The **Downloads** (`التحميلات`) tab opens automatically. You can close the popup while the download runs. **Keep Chrome open.** If VidRush asks you to keep the video page open, leave that tab on the video too.
+9. The **Downloads** (`التحميلات`) tab opens automatically. You can close the popup while the download runs. Keep Chrome running while data transfers. To close Chrome, [pause the download first](#pause-and-resume-a-download) if available. If VidRush asks you to keep the video page open, leave that tab on the video too.
 10. Once the download finishes, click **Open folder** (`فتح المجلد`) on that download to find the file.
 
 VidRush normally detects when you switch pages or videos. If the title in the blue panel still shows the previous video or a link expires, click the circular **Refresh** (`تحديث`) button to scan the current page again. A delayed result from the previous page cannot replace the newer result.
 
 Up to **two downloads** can run at once. To stop one, open **Downloads** and click **Cancel** (`إلغاء`) beside it.
+
+### Pause and resume a download
+
+1. In **Downloads** (`التحميلات`), look for **Pause** (`إيقاف مؤقت`) beside a running download. The button appears after VidRush checks the source and saves the first part.
+2. Click **Pause** and wait for **Paused** (`متوقف مؤقتًا`). You can now close Chrome or restart Windows. The download keeps its quality, audio track and original folder. A paused download frees up a download slot.
+3. Reopen Chrome under the same Windows account, click VidRush and open **Downloads**. Click **Resume** (`استكمال`). You can do this from any tab. VidRush checks the saved file and asks the server for the next bytes. Large files may take a moment to check.
+
+<img src="docs/popup-paused.png" width="300" alt="A paused VidRush download showing saved progress, Resume and Delete">
+
+**If Chrome closes unexpectedly**, open Downloads again. A supported download with a saved checkpoint returns as paused. The most recent unsaved bytes may need to be requested again. VidRush waits for you to click Resume.
+
+**If verification fails**, VidRush keeps the download paused. Check your connection and reconnect the original drive if needed. Leave the partial files in place. If a link expires, VidRush can try to renew it for the same video and tracks. A changed source, a missing or edited file, or a server that sends the whole file can prevent resuming. **Resume never starts the download over.** To start from scratch, reopen the video page, select the quality and click **Download video** yourself.
+
+**To remove a paused download**, click **Delete** (`حذف`) and confirm **Delete partial download**. This removes the saved progress. Use **Keep download** to go back.
+
+**Why is Pause missing?** The site must support direct file downloads with a stable file identifier (a strong ETag) and exact byte ranges. Both tracks must pass if audio and video come separately. Segmented HLS/DASH streams and browser-only transfers use the regular download path. Keep Chrome open for these. Pause is also unavailable during final verification or merging.
 
 ### Switch between dark and light mode
 
@@ -186,7 +205,7 @@ Closing the popup does not stop preparation. Reopening it on the same video reus
 
 Page navigation, same-URL reloads, changed player sources and replaced/removed video elements invalidate the affected result. VidRush follows history/hash navigation used by single-page websites. Old responses cannot overwrite a newer page's result. A player whose internal changes are not observable may still need **`تحديث`** (Refresh).
 
-The extension tracks up to **32 recent tabs** and prepares up to **eight source groups per pass**. The companion retains up to **32 media selections** and reports evictions so their badges stop claiming readiness. Source URLs and player fingerprints stay in bounded memory. Public titles, quality lists and status are shared through Chrome's in-memory session storage; they are not a permanent download history. When the worker/companion restarts, old ready badges are cleared and permitted open tabs are rediscovered. A restarted host's old tokens are never restored as usable selections.
+The extension tracks up to **32 recent tabs** and prepares up to **eight source groups per pass**. The companion retains up to **32 media selections** and reports evictions so their badges stop claiming readiness. During page preparation, source URLs and player fingerprints stay in bounded memory. Public titles, quality lists and status are shared through Chrome's in-memory session storage; they are not a permanent download history. When the worker/companion restarts, old ready badges are cleared and permitted open tabs are rediscovered. A restarted host's old tokens are never restored as usable selections.
 
 If manual scans work but automatic preparation is unavailable, [update both the extension and companion](#apply-an-update). Chrome may ask you to accept the navigation permission. If website access is restricted, allow the sites you want VidRush to scan in the extension's Chrome settings.
 
@@ -248,8 +267,8 @@ Support comes from yt-dlp's [supported sites](https://github.com/yt-dlp/yt-dlp/b
 - Manual analysis normally sends the **page URL** to yt-dlp first, then scans permitted frames on failure. Automatic preparation can start from observed media sources. Facebook Reel permalinks always use the page extractor to avoid neighbouring clips and partial files. Generic player discovery does not need each player domain to be added individually. Proprietary transports, inaccessible browser responses, expired links, and authentication restrictions can still prevent downloading.
 - Playlists are not downloaded as a batch. Open the individual video's own page.
 - Live streams are outside the supported workflow for this version.
-- Downloads survive closing the popup, but **not closing Chrome, reloading the extension, restarting the companion, sleeping the PC indefinitely, or losing the process**. Reopen the page and retry if interrupted.
-- The download list lasts for the current Chrome session. This is not a permanent download-history manager.
+- Closing the popup keeps downloads running. Closing Chrome stops transfers. [Supported downloads](#pause-and-resume-a-download) with a saved checkpoint can be resumed manually.
+- Paused downloads survive restarts. Completed, cancelled and failed jobs stay in the current Chrome session.
 - The installer currently supports **Windows and Google Chrome**. Other browsers and operating systems are not configured automatically.
 
 Use VidRush for videos you own or have permission to download.
@@ -286,6 +305,8 @@ Merging a pull request or updating the source folder alone does **not** update t
 Updates are manual. VidRush does not run an update service in the background. Setup reuses a compatible runtime; a missing or unsupported runtime is prepared automatically.
 
 ## Uninstall
+
+Finish or delete any paused downloads before uninstalling. Uninstalling removes the saved checkpoints. Partial files in your video folder may remain but will no longer be resumable.
 
 1. Close Chrome.
 2. Double-click **`Uninstall.cmd`** in the project folder. If you deleted that folder after installation, download and extract another copy of the project first.
@@ -328,7 +349,8 @@ If you customized `downloadDir` to point inside the companion installation folde
 | A folder cannot be saved or written to | Choose a writable folder on an available drive, check its permissions and free space, and retry. The previous folder remains selected if saving fails. |
 | Download percentage restarts | Separate audio and video tracks have their own progress. Wait until the final status is Completed. |
 | No download appears in Chrome's manager | This is expected. Use VidRush's Open folder button; the companion saves files directly. |
-| Files stop after closing Chrome | Keep Chrome running during downloads. Re-analyze and retry after reopening it. |
+| Files stop after closing Chrome | Open **Downloads** and click **Resume** on a paused job. If no checkpoint exists, start a new download only if you want to download the file again. |
+| Resume fails after a restart | Use the same Windows account and the original drive and folder. Leave the partial files untouched. See [Pause and resume](#pause-and-resume-a-download). |
 | A cancelled download left files | Remove unwanted `.part` files or intermediate tracks manually once the download has stopped. |
 | An existing video is not overwritten | VidRush intentionally uses yt-dlp's no-overwrite setting. Move or rename the existing file if you want a fresh download. |
 
@@ -339,6 +361,7 @@ The companion is installed under **`%LOCALAPPDATA%\VidRush`**, containing:
 ```text
 VidRush/
   bin/                    yt-dlp.exe, ffmpeg.exe, ffprobe.exe
+  resume/                 encrypted checkpoints for unfinished transfers
   runtime/node.exe        private runtime used by the companion
   setup-runtime/          downloaded Node.js runtime, when needed
   host/                   local companion JavaScript
@@ -361,7 +384,7 @@ There is no local web server or listening TCP port. Chrome starts the companion 
 
 The extension requests `activeTab`, `scripting`, `webRequest`, `nativeMessaging`, `storage`, and `webNavigation`, with standard HTTP/HTTPS host permissions so it can passively detect video streams and embedded iframe players automatically as videos play. `webRequest` observes media responses and minimal request context without modifying or blocking requests. Cookies, passwords, request bodies, and authorization headers are never exported.
 
-The page URL or a discovered source and validated request context is passed to the local companion for yt-dlp. Signed source URLs remain in bounded in-memory caches rather than saved job history. Session preparation metadata contains public video titles, quality choices, opaque selection tokens and status; it does not include source URLs, player fingerprints, cookies or authorization headers. `webNavigation` and a lightweight content observer detect new documents and player changes. Error messages redact URL query strings. Browser-file transfers use the original page's normal browser session and Service Worker; file bytes go only to your local companion through Native Messaging. They do not export session cookies. Setup connects to nodejs.org when it needs a runtime and GitHub for yt-dlp/FFmpeg. VidRush has no analytics or remote VidRush backend.
+The page URL or a discovered source and validated request context is passed to the local companion for yt-dlp. When you start a resumable download, VidRush saves the source links, request context, track selection, destination and progress in encrypted checkpoints under `%LOCALAPPDATA%\VidRush\resume`. Windows protects the encryption key for your user account. The video bytes are ordinary `.vidrush-*.part` files in your selected download folder. Keep them there until you finish or discard the download. Finishing or discarding removes its checkpoint. Session preparation metadata contains public video titles, quality choices, opaque selection tokens and status; it does not include source URLs, player fingerprints, cookies or authorization headers. `webNavigation` and a lightweight content observer detect new documents and player changes. Error messages redact URL query strings. Browser-file transfers use the original page's normal browser session and Service Worker; file bytes go only to your local companion through Native Messaging. They do not export session cookies. Setup connects to nodejs.org when it needs a runtime and GitHub for yt-dlp/FFmpeg. VidRush has no analytics or remote VidRush backend.
 
 Third-party components retain their own licenses; see [THIRD_PARTY.md](THIRD_PARTY.md).
 

@@ -63,7 +63,7 @@ async function run(context, base, artifacts, version) {
           async sendMessage(message) {
             window.actions.push(message);
             let data;
-            if (message.action === 'bootstrap') data = { companion: { downloadDir: 'D:\\Videos', capabilities: { audioTracks: true, folderPicker: true, openFolder: true } }, jobs: [] };
+            if (message.action === 'bootstrap') data = { companion: { downloadDir: 'D:\\Videos', capabilities: { audioTracks: true, folderPicker: true, openFolder: true, pauseResume: true } }, jobs: [] };
             else if (message.action === 'preparation') data = { status: 'ready', media: window.testMedia };
             else if (message.action === 'analyze') data = window.testMedia;
             else if (message.action === 'captureStatus') data = { enabled: true, active: true, count: 1 };

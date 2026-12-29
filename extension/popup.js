@@ -10,6 +10,7 @@ let analyzing = false;
 let connected = false;
 let destination = { downloadDir: '', choosingFolder: false };
 let folderFeatures = false;
+let pauseResume = false;
 let analysisSequence = 0;
 let themeRevision = 0;
 let playerOrigins = [];
@@ -17,7 +18,6 @@ let capturePoll;
 let audioSelections = {};
 const SCAN_ORIGINS = ['http://*/*', 'https://*/*'];
 const jobElements = new Map();
-const cancelling = new Set();
 
 function text(node, value) {
   const next = String(value ?? '');
@@ -333,16 +333,59 @@ async function refreshCaptureState() {
   uiText($('capture-status'), status.active ? 'التجهيز التلقائي شغال · الفيديوهات الجاهزة: {count}' : status.enabled ? 'التجهيز التلقائي متوقف.' : 'الفحص الشامل غير مفعّل.', { count: status.count });
 }
 
+const pausedErrors = {
+  UNSAFE_RESUME: 'تعذّر التحقق من المصدر أو الجزء المحفوظ. التحميل هيفضل متوقف. لو عايز تبدأ من الأول، افتح صفحة الفيديو وابدأ تحميل جديد بنفسك.',
+  INTERRUPTED: 'التحميل اتقطع. تأكد من الاتصال ومجلد الحفظ واضغط استكمال للمحاولة تاني.',
+  PROCESSING_FAILED: 'تعذّر تجهيز الملف النهائي. تأكد من مساحة التخزين واضغط استكمال لإعادة المحاولة.',
+};
+
+async function controlJob(article, action, discard = false) {
+  const controls = article.querySelector('.job-actions');
+  if (controls.getAttribute('aria-busy') === 'true') return;
+  controls.setAttribute('aria-busy', 'true');
+  const buttons = controls.querySelectorAll('button');
+  for (const button of buttons) button.setAttribute('aria-disabled', 'true');
+  const error = article.querySelector('.job-error');
+  error.hidden = true;
+  try {
+    // State arrives through the session listener even if this popup closes.
+    await call(action, { jobId: article.dataset.jobId, ...(discard ? { discard } : {}) });
+  } catch (failure) {
+    uiText(error, failure.message);
+    error.hidden = false;
+  } finally {
+    controls.removeAttribute('aria-busy');
+    for (const button of buttons) button.removeAttribute('aria-disabled');
+  }
+}
+
+function confirmDiscard(article) {
+  const dialog = $('discard-dialog');
+  const status = article.dataset.status;
+  dialog.returnValue = '';
+  text($('discard-name'), article.querySelector('.job-title').textContent);
+  dialog.addEventListener('close', () => {
+    if (dialog.returnValue === 'discard' && article.isConnected && article.dataset.status === status) {
+      void controlJob(article, 'cancel', status === 'paused');
+    }
+  }, { once: true });
+  dialog.showModal();
+}
+
 function createJob(job) {
   const article = $('job-template').content.firstElementChild.cloneNode(true);
   vidrushLocale.register(article);
   article.dataset.jobId = job.id;
-  const cancel = article.querySelector('.cancel');
-  cancel.addEventListener('click', async () => {
-    cancelling.add(job.id); cancel.disabled = true;
-    try { await call('cancel', { jobId: job.id }); }
-    catch (error) { notice(error.message, 'error'); }
-    finally { cancelling.delete(job.id); cancel.disabled = false; }
+  const title = article.querySelector('.job-title');
+  title.id = 'job-' + job.id;
+  article.setAttribute('aria-labelledby', title.id);
+  article.querySelector('.pause-resume').addEventListener('click', () => {
+    void controlJob(article, article.dataset.status === 'paused' ? 'resume' : 'pause');
+  });
+  article.querySelector('.cancel').addEventListener('click', event => {
+    if (event.currentTarget.getAttribute('aria-disabled') === 'true') return;
+    if (article.hasAttribute('data-partial')) confirmDiscard(article);
+    else void controlJob(article, 'cancel');
   });
   const open = article.querySelector('.open-job');
   open.addEventListener('click', async () => {
@@ -357,7 +400,7 @@ function createJob(job) {
 function renderJobs(values) {
   const jobs = Array.isArray(values) ? values : [];
   $('empty').hidden = jobs.length > 0;
-  const count = jobs.filter(job => ['downloading', 'processing'].includes(job.status)).length;
+  const count = jobs.filter(job => ['downloading', 'processing', 'paused'].includes(job.status)).length;
   text($('downloads-count'), count);
   $('downloads-count').hidden = count === 0;
   uiText($('tab-downloads'), count ? 'التحميلات، {count}' : 'التحميلات', { count }, 'aria-label');
@@ -370,25 +413,34 @@ function renderJobs(values) {
     if (!article) { article = createJob(job); jobElements.set(job.id, article); }
     if ($('jobs').children[index] !== article) $('jobs').insertBefore(article, $('jobs').children[index] || null);
     article.dataset.status = job.status;
-    const active = ['downloading', 'processing'].includes(job.status);
-    const labels = { downloading: 'جارٍ التحميل', processing: 'دمج الصوت والفيديو…', completed: 'اكتمل التحميل', cancelled: 'تم الإلغاء', failed: 'تعذّر التحميل' };
+    const paused = job.status === 'paused';
+    const active = ['downloading', 'processing'].includes(job.status) || paused;
+    const partial = typeof job.canPause === 'boolean' && job.received > 0;
+    const verifying = job.status === 'downloading' && partial && !job.canPause;
+    article.toggleAttribute('data-partial', paused || (active && partial));
+    const labels = { downloading: 'جارٍ التحميل', paused: 'متوقف مؤقتًا', processing: 'دمج الصوت والفيديو…', completed: 'اكتمل التحميل', cancelled: 'تم الإلغاء', failed: 'تعذّر التحميل' };
     text(article.querySelector('.job-title'), job.title);
     article.querySelector('.job-title').title = job.title;
     text(article.querySelector('.job-quality'), job.quality);
-    uiText(article.querySelector('.job-status'), labels[job.status] || job.status);
-    text(article.querySelector('.job-percent'), job.status === 'downloading' ? (job.percent || 0) + '%' : '');
+    uiText(article.querySelector('.job-status'), verifying ? 'جارٍ التحقق من الملف والمصدر…' : labels[job.status] || job.status);
+    text(article.querySelector('.job-percent'), job.status === 'downloading' || paused ? (job.percent || 0) + '%' : '');
     const progress = article.querySelector('progress');
     progress.hidden = !active;
     progress.value = job.percent || 0;
     article.querySelector('.job-transfer').hidden = !active;
-    text(article.querySelector('.job-speed'), job.status === 'downloading' && job.speed ? bytes(job.speed) + '/s' : '');
+    const saved = paused && job.total ? (bytes(job.received) || '0 MB') + ' / ' + bytes(job.total) : '';
+    text(article.querySelector('.job-speed'), job.status === 'downloading' && job.speed ? bytes(job.speed) + '/s' : saved);
     const hasEta = job.status === 'downloading' && Number.isFinite(job.eta);
     const inMinutes = job.eta >= 60;
     uiText(article.querySelector('.job-eta'), hasEta ? (inMinutes ? 'باقي {count} دقيقة' : 'باقي {count} ثانية') : '',
       hasEta ? { count: Math.max(0, Math.ceil(job.eta / (inMinutes ? 60 : 1))) } : undefined);
+    const toggle = article.querySelector('.pause-resume');
+    toggle.hidden = !pauseResume || !(paused || (job.status === 'downloading' && job.canPause === true));
+    toggle.querySelector('use').setAttribute('href', paused ? '#i-resume' : '#i-pause');
+    uiText(toggle.querySelector('span'), paused ? 'استكمال' : 'إيقاف مؤقت');
     const cancel = article.querySelector('.cancel');
-    cancel.hidden = !active;
-    cancel.disabled = cancelling.has(job.id);
+    cancel.disabled = !connected || (paused && !pauseResume);
+    uiText(cancel, paused ? 'حذف' : 'إلغاء');
     const location = article.querySelector('.job-destination');
     text(location, job.downloadDir || '');
     location.title = job.downloadDir || '';
@@ -396,8 +448,10 @@ function renderJobs(values) {
     open.hidden = job.status !== 'completed';
     open.disabled = !folderFeatures;
     const error = article.querySelector('.job-error');
-    error.hidden = !job.error;
-    uiText(error, job.error || '');
+    const warning = (paused && pausedErrors[job.errorCode]) || job.error || '';
+    article.querySelector('.job-note').hidden = !paused || !!warning;
+    error.hidden = !warning;
+    uiText(error, warning);
   }
 }
 
@@ -492,7 +546,8 @@ async function initialize() {
     const { companion, jobs } = await call('bootstrap');
     connected = true;
     folderFeatures = companion.capabilities?.folderPicker === true && companion.capabilities?.openFolder === true;
-    const helperCurrent = folderFeatures && companion.capabilities?.audioTracks === true;
+    pauseResume = companion.capabilities?.pauseResume === true;
+    const helperCurrent = folderFeatures && companion.capabilities?.audioTracks === true && pauseResume;
     $('helper-update').hidden = helperCurrent;
     uiText($('connection-label'), helperCurrent ? 'متصل' : 'يحتاج تحديث');
     $('connection').className = helperCurrent ? 'badge connected' : 'badge needs-update';
@@ -506,6 +561,7 @@ async function initialize() {
   } catch (error) {
     connected = false;
     folderFeatures = false;
+    pauseResume = false;
     analysisSequence++;
     analyzing = false;
     clearMedia();
