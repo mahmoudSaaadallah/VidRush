@@ -12,7 +12,7 @@ Click the blue **V** in Chrome's toolbar. Use **Current video** to choose what t
 
 *The screenshots show example video details and file sizes. The blue artwork is part of VidRush. Check the title and source to identify your video.*
 
-**New in 0.8.0** · [Pause a supported download and resume after restarting Chrome or Windows](#pause-and-resume-a-download).
+**VidRush 0.8.1** · [Pause a supported download and resume after restarting Chrome or Windows](#pause-and-resume-a-download).
 
 **Already using VidRush?** Get the updated project files and double-click **`Update.cmd`**. Wait for all active downloads to finish before clicking **Reload** on VidRush at `chrome://extensions`. See [Apply an update](#apply-an-update) for details.
 
@@ -400,6 +400,18 @@ npx playwright install chromium
 npm run test:browser
 ```
 
+### Temporary test files
+
+Starting in 0.8.1, each `npm test` or `npm run test:...` command creates its own temporary folder. When the tests finish, the runner removes that folder even if a test fails. This includes temporary files that yt-dlp leaves behind. Other runs, saved videos, paused downloads, development tools and screenshots in `artifacts/` stay in place.
+
+Use the npm commands below to get automatic cleanup. Running a test file directly with Node skips the runner. You can run just the Reel tests with `npm run test:reels`. For a single unit test file, use `node scripts/run-tests.cjs --test tests/media.test.cjs`.
+
+If Windows shuts down or the runner is forcibly stopped, a `vr-test-...` folder can remain in your temporary directory. Later tests leave old folders alone because another process may still be using them. Logs you save outside the test folder are also kept.
+
+This change only affects development. Pull the updated project files to use it. No Chrome reload or companion update is required for test cleanup.
+
+### Test coverage
+
 `npm ci` installs development dependencies only; end users do not need it to run VidRush. Browser tests cover the existing popup flows, permission denial/enable/stop/revoke controls, cross-origin frame isolation, generic frame origins, real webRequest capture of extensionless HLS, and isolating media between tabs. A localhost Service Worker fixture serves a virtual MP4 that cannot be fetched by an external downloader; the real MAIN-world transfer is checked byte-for-byte, including cancellation and cleanup. Tests run in isolated temporary browser profiles. Automated tests do not download third-party videos or use your Chrome profile.
 
 On Windows, test setup without relying on the system Node.js runtime:
@@ -414,7 +426,7 @@ To run an additional end-to-end native test on Windows **after installing the co
 
 ```powershell
 npm run test:native
-node scripts/preparation-browser-test.cjs --native
+npm run test:preparation -- --native
 ```
 
 The first command generates an original test video using FFmpeg and tests real framed companion messages. A two-quality DASH stream requires the captured referrer, user agent, and origin on both manifest and segment requests. The browser-byte transport also saves the original MP4 byte-for-byte. The test persists an injected folder selection, restarts the companion, and checks real files in that Unicode folder. The graphical picker is mocked; temporary files are isolated from your regular downloads.
