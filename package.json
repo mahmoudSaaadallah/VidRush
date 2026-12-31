@@ -1,14 +1,16 @@
 {
   "name": "vidrush",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "private": true,
   "description": "A Chrome extension and local yt-dlp companion for Windows.",
   "scripts": {
-    "test": "node --test tests/*.test.cjs",
+    "test": "node scripts/run-tests.cjs --test tests/*.test.cjs",
     "check": "node scripts/check.cjs",
-    "test:browser": "node scripts/browser-test.cjs",
-    "test:native": "node scripts/native-test.cjs",
-    "test:bootstrap": "node scripts/bootstrap-test.cjs"
+    "test:browser": "node scripts/run-tests.cjs scripts/browser-test.cjs",
+    "test:native": "node scripts/run-tests.cjs scripts/native-test.cjs",
+    "test:bootstrap": "node scripts/run-tests.cjs scripts/bootstrap-test.cjs",
+    "test:preparation": "node scripts/run-tests.cjs scripts/preparation-browser-test.cjs",
+    "test:reels": "node scripts/run-tests.cjs scripts/reels-browser-test.cjs"
   },
   "engines": { "node": ">=22" },
   "devDependencies": { "playwright": "^1.56.1" }
